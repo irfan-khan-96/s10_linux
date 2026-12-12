@@ -1,7 +1,7 @@
-From 3efa126049d5afc624fc8ac7ecfa7301c582ba4b Mon Sep 17 00:00:00 2001
+From a7a1f4d8a86331fe6a38f7f7a702ee4fb3aa6491 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 18:47:57 +0100
-Subject: [PATCH 15/52] fbterm: split man pages into -doc
+Subject: [PATCH 15/53] fbterm: split man pages into -doc
 
 ---
  main/fbterm/APKBUILD | 1 +

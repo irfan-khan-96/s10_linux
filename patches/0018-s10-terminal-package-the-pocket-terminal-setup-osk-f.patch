@@ -1,7 +1,7 @@
-From 7f794c8e368099bd2fe72939292c9e4362b1d5f6 Mon Sep 17 00:00:00 2001
+From bf803dab5c709c69a80935e9a921fe05dcf70f12 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 20:01:49 +0100
-Subject: [PATCH 18/52] s10-terminal: package the pocket-terminal setup (osk,
+Subject: [PATCH 18/53] s10-terminal: package the pocket-terminal setup (osk,
  fbterm session, hardening)
 
 ---

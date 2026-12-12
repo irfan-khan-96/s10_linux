@@ -1,7 +1,7 @@
-From e77de354032a7dba0837be1729f99e776870443f Mon Sep 17 00:00:00 2001
+From b39bb0083de34ce1a12b77755fc73d237b6f589e Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 12:44:55 +0100
-Subject: [PATCH 10/52] device-samsung-beyond1lte-downstream: gzip
+Subject: [PATCH 10/53] device-samsung-beyond1lte-downstream: gzip
  initramfs-extra
 
 ---
@@ -10,7 +10,7 @@ Subject: [PATCH 10/52] device-samsung-beyond1lte-downstream: gzip
  2 files changed, 5 insertions(+), 2 deletions(-)
 
 diff --git a/device/downstream/device-samsung-beyond1lte-downstream/APKBUILD b/device/downstream/device-samsung-beyond1lte-downstream/APKBUILD
-index 34ceb68f26..9b56587d4e 100644
+index c809bca0f7..e82a164f35 100644
 --- a/device/downstream/device-samsung-beyond1lte-downstream/APKBUILD
 +++ b/device/downstream/device-samsung-beyond1lte-downstream/APKBUILD
 @@ -4,7 +4,7 @@ maintainer="chiffa <chiffathefoxx@gmail.com>"
@@ -32,10 +32,10 @@ index 34ceb68f26..9b56587d4e 100644
  03deb65563f4b4421491643854927e88b2d5880b8b19ee6baa4d3fa1ec3f7d7a1c2977fd2c3c41270254efea6fa0c5fdae0a382e7c427d5a3bf6fad34c25375e  initfs-hook.sh
  "
 diff --git a/device/downstream/device-samsung-beyond1lte-downstream/deviceinfo b/device/downstream/device-samsung-beyond1lte-downstream/deviceinfo
-index 56c3a9e18c..f208df8da0 100644
+index c8cd1b4a92..a8deec1d32 100644
 --- a/device/downstream/device-samsung-beyond1lte-downstream/deviceinfo
 +++ b/device/downstream/device-samsung-beyond1lte-downstream/deviceinfo
-@@ -40,6 +40,9 @@ deviceinfo_bootimg_append_seandroidenforce="true"
+@@ -39,6 +39,9 @@ deviceinfo_bootimg_append_seandroidenforce="true"
  deviceinfo_create_initfs_extra="true"
  # 4.14 downstream kernel has no zstd initramfs support (only gzip/lz4)
  deviceinfo_initfs_compression="gzip"

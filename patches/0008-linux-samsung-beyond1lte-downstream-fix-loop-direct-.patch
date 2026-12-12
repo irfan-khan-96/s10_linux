@@ -1,7 +1,7 @@
-From a0cb37a598ab3925b4f0fb909a959404a4a25822 Mon Sep 17 00:00:00 2001
+From a2bc469eb8dc060f4cc2430daca952ebce95f76d Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 12:04:22 +0100
-Subject: [PATCH 08/52] linux-samsung-beyond1lte-downstream: fix loop direct
+Subject: [PATCH 08/53] linux-samsung-beyond1lte-downstream: fix loop direct
  I/O on 4K block devices
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH 08/52] linux-samsung-beyond1lte-downstream: fix loop direct
  create mode 100644 device/downstream/linux-samsung-beyond1lte-downstream/loop-dio-blockdev-bsize.patch
 
 diff --git a/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD b/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD
-index 421e034d6d..e15bb052f3 100644
+index 3875261652..28bd7422b0 100644
 --- a/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD
 +++ b/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD
 @@ -5,7 +5,7 @@

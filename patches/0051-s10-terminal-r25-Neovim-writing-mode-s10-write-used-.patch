@@ -1,7 +1,7 @@
-From 78cfcf0866ca484c2678b451b46ef20affcf6906 Mon Sep 17 00:00:00 2001
+From 22e716c665b41566442cf0a68f733209a8a64ce6 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 7 Nov 2026 23:30:55 +0100
-Subject: [PATCH 51/52] s10-terminal r25: Neovim writing mode (s10-write), used
+Subject: [PATCH 51/53] s10-terminal r25: Neovim writing mode (s10-write), used
  by the menu's journal and write
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

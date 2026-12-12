@@ -1,0 +1,79 @@
+From c90f63da1177bd2f0ff97e6659c491f9c89681d3 Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Sat, 12 Dec 2026 22:48:28 +0100
+Subject: [PATCH 53/53] s10-terminal r27: keep OpenRC's cgroups service out of
+ startup (it hangs the 4.14 kernel), s10-update checks for it
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD                  | 4 ++--
+ device/downstream/s10-terminal/s10-terminal.post-install | 4 ++++
+ device/downstream/s10-terminal/s10-terminal.post-upgrade | 4 ++++
+ device/downstream/s10-terminal/s10-update                | 1 +
+ 4 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index 2e2cad684f..b9bfdc83d6 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,7 +2,7 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=26
++pkgrel=27
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+@@ -104,7 +104,7 @@ sha512sums="
+ 5fe4dd6a2064be409b02483188d9beebd4ab3de1263a62ad2453dfa7d33dcf2494f2ff81860a8443a5db44e97a454f17f0e8b55be921ed85a28e3689c3a0ae9d  s10-splash.initd
+ 04fb5bc314ae3da0142ee8e8d592451edf924ecbcd63b4c7ba9a3659ac78500848735e27df90b2a5546d575b0b3154f996ed23dc5299cefeabff971f74f5df3c  s10-osk.initd
+ d8152bc08c65c19b05f917b7c967555df849b352fc45f8262ffff91f5ce72ca4225a8f1d07a283d481ec2d0c1deb60cd9907172578b27aa55651844001ef6ed5  s10-idle-blank.initd
+-e55cb17b1595cfffd58373f236501a788c4ab2ffc2967aa9a7e1dffa4b4d3dc6c02e0f8d993ec1581893f8be2801cbbfa5f4b7d7d146dae2cb97669b2349f995  s10-update
++6e1d2f8bccdf3f3528a0e85babb73efd9185a31ec746d73303d3f023b66912f69a89bdcbc24a8e838ce6ba9a8ccf249d6177e393494f5d0ba7810e390d107f88  s10-update
+ d135dab9c73bf9afabd99391496fcad72b93123b785fe4f4f302dbb0c8016278f81c60549d084db5331c89444d509dc8ff6d31af4c7e8d97fbe9284f0735bfb5  s10-awake
+ 5d6bf6cebc10d7e3abc8333b4733cdd3b2bef2d5d8acc88e48f9017e3fa306eb6b0cc60da4a9f0de75954233df4385068e653cf6123fdd6ad795557ba27dde12  s10-write
+ 1dccf16f477ffdc98beca2e72a4e4441ef00e263af6d11729eb48ace2d76dd474cc8b7256181f01bfb2f897038fceb2e873729883944bd301efb554861c11342  write.lua
+diff --git a/device/downstream/s10-terminal/s10-terminal.post-install b/device/downstream/s10-terminal/s10-terminal.post-install
+index f548d5d0ee..687a1a8695 100644
+--- a/device/downstream/s10-terminal/s10-terminal.post-install
++++ b/device/downstream/s10-terminal/s10-terminal.post-install
+@@ -27,5 +27,9 @@ if [ -n "$user" ]; then
+ 	rc-update -q add samba default
+ fi
+ rc-update -q del s10-syncthing default 2>/dev/null
++# OpenRC 0.64's cgroups service hangs on this 4.14 kernel and stops the default runlevel
++# (no network, no SSH; found 2026-12-12). Nothing here needs it: s10-idle-blank mounts
++# its own freezer group.
++for rl in sysinit boot default; do rc-update -q del cgroups "$rl" 2>/dev/null; done
+ fc-cache -f /usr/share/fonts/s10-vt >/dev/null 2>&1
+ exit 0
+diff --git a/device/downstream/s10-terminal/s10-terminal.post-upgrade b/device/downstream/s10-terminal/s10-terminal.post-upgrade
+index f548d5d0ee..687a1a8695 100644
+--- a/device/downstream/s10-terminal/s10-terminal.post-upgrade
++++ b/device/downstream/s10-terminal/s10-terminal.post-upgrade
+@@ -27,5 +27,9 @@ if [ -n "$user" ]; then
+ 	rc-update -q add samba default
+ fi
+ rc-update -q del s10-syncthing default 2>/dev/null
++# OpenRC 0.64's cgroups service hangs on this 4.14 kernel and stops the default runlevel
++# (no network, no SSH; found 2026-12-12). Nothing here needs it: s10-idle-blank mounts
++# its own freezer group.
++for rl in sysinit boot default; do rc-update -q del cgroups "$rl" 2>/dev/null; done
+ fc-cache -f /usr/share/fonts/s10-vt >/dev/null 2>&1
+ exit 0
+diff --git a/device/downstream/s10-terminal/s10-update b/device/downstream/s10-terminal/s10-update
+index 2d163c619b..789b83b353 100644
+--- a/device/downstream/s10-terminal/s10-update
++++ b/device/downstream/s10-terminal/s10-update
+@@ -39,6 +39,7 @@ for s in s10-osk s10-idle-blank msm-fb-refresher sshd networkmanager samba; do
+ done
+ [ -e /etc/ssh/sshd_config.d/10-hardening.conf ] && ok "SSH hardening in place" || bad "SSH hardening missing"
+ iptables-legacy -S INPUT 2>/dev/null | grep -q -- '-P INPUT DROP' && ok "firewall active" || bad "firewall not active: sh /etc/local.d/10-firewall.start"
++ls /etc/runlevels/*/cgroups >/dev/null 2>&1 && bad "cgroups is in a runlevel again; it hangs startup on this kernel: rc-update del cgroups default" || ok "cgroups service not in startup (it hangs this kernel)"
+ boot_after=$(md5sum /boot/boot.img 2>/dev/null | cut -d' ' -f1)
+ if [ "$boot_before" != "$boot_after" ]; then
+ 	echo "    note /boot/boot.img was rebuilt but not flashed; the phone keeps booting the old one."
+-- 
+2.53.0
+

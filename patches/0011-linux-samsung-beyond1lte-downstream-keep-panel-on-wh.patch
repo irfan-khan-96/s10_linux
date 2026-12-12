@@ -1,7 +1,7 @@
-From 893b01155de95305361e0558ea7331025b0a6dff Mon Sep 17 00:00:00 2001
+From 0981674260ccfef5f5025bc34029f40cdcc3a2a9 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 14:17:20 +0100
-Subject: [PATCH 11/52] linux-samsung-beyond1lte-downstream: keep panel on when
+Subject: [PATCH 11/53] linux-samsung-beyond1lte-downstream: keep panel on when
  fb0 is closed
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH 11/52] linux-samsung-beyond1lte-downstream: keep panel on when
  create mode 100644 device/downstream/linux-samsung-beyond1lte-downstream/decon-keep-panel-on-release.patch
 
 diff --git a/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD b/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD
-index 9156efcd4e..b1ff51c2cd 100644
+index 44853c919c..ec7fc490b2 100644
 --- a/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD
 +++ b/device/downstream/linux-samsung-beyond1lte-downstream/APKBUILD
 @@ -5,7 +5,7 @@

@@ -1,7 +1,7 @@
-From 5d9c1d355cd24d0bcef3e5c851aaf21f54af8d25 Mon Sep 17 00:00:00 2001
+From 4954421166e688b1b61694687fd85dabf404fbdf Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 2 Nov 2026 02:23:23 +0100
-Subject: [PATCH 39/52] s10-terminal: block and line glyphs overshoot one VT
+Subject: [PATCH 39/53] s10-terminal: block and line glyphs overshoot one VT
  pixel (no seams at size 64)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

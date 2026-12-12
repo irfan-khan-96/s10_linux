@@ -1,7 +1,7 @@
-From 8fd62f5e16c6cae3125bbb1b03fb581970d6dcf2 Mon Sep 17 00:00:00 2001
+From 5c67e968be1a11b531d87adfd26074299c8cd862 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 09:17:40 +0100
-Subject: [PATCH 04/52] firmware-samsung-beyond1lte: link /etc/wifi to firmware
+Subject: [PATCH 04/53] firmware-samsung-beyond1lte: link /etc/wifi to firmware
  dir
 
 ---
