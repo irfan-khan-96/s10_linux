@@ -171,6 +171,27 @@ def wifi_check():
 def log_line(msg):
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}", flush=True)
 
+WARN_AT = (15, 10, 5)                          # % on battery: vibrate and show a message
+VIBRATOR = "/sys/class/timed_output/vibrator/enable"
+warned = set()
+
+def battery_warning(cap, status):
+    '''Once per level while discharging: three buzzes and a message in the terminal that
+    stays until a key is pressed (the phone ran flat unnoticed for a month, 2026-11).'''
+    if status != "Discharging" or not cap.isdigit():
+        warned.clear()                         # charging again: warn afresh next time
+        return
+    level = next((w for w in sorted(WARN_AT) if int(cap) <= w), None)
+    if level is None or level in warned:
+        return
+    warned.update(w for w in WARN_AT if w >= level)
+    for _ in range(3):
+        write(VIBRATOR, "300")
+        time.sleep(0.6)
+    run(*TMUX, "display-message", "-d", "0",
+        f"  BATTERY {cap}% - please charge the phone (it shuts down cleanly at {LOW_BATTERY}%)  ")
+    log_line(f"battery warning at {cap}%")
+
 def log_power():
     # this fuel gauge reports current_avg in mA (negative while discharging)
     line = (f"{time.strftime('%Y-%m-%d %H:%M')} {read(BATTERY + '/capacity', '?')}% "
@@ -253,6 +274,7 @@ while True:
             log_power()
         # flat battery: shut down cleanly instead of losing power mid-write
         cap = read(BATTERY + "/capacity", "100")
+        battery_warning(cap, read(BATTERY + "/status"))
         if read(BATTERY + "/status") == "Discharging" and cap.isdigit() and int(cap) <= LOW_BATTERY:
             log_power()
             run("poweroff")
