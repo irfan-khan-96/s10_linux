@@ -27,5 +27,9 @@ if [ -n "$user" ]; then
 	rc-update -q add samba default
 fi
 rc-update -q del s10-syncthing default 2>/dev/null
+# OpenRC 0.64's cgroups service hangs on this 4.14 kernel and stops the default runlevel
+# (no network, no SSH; found 2026-12-12). Nothing here needs it: s10-idle-blank mounts
+# its own freezer group.
+for rl in sysinit boot default; do rc-update -q del cgroups "$rl" 2>/dev/null; done
 fc-cache -f /usr/share/fonts/s10-vt >/dev/null 2>&1
 exit 0
