@@ -69,8 +69,21 @@ static int fb_open(void)
 	return 0;
 }
 
+static int debug;
+static long dbg_ms(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+static long dbg_down;                     /* time of the last touch-down, for latency logs */
+
 static void fb_flush(lv_display_t *disp, const lv_area_t *a, uint8_t *px)
 {
+	if (debug && dbg_down)
+		fprintf(stderr, "%ld flush %dx%d at %d,%d (+%ld ms after touch)%s\n", dbg_ms(),
+		        lv_area_get_width(a), lv_area_get_height(a), a->x1, a->y1, dbg_ms() - dbg_down,
+		        lv_display_flush_is_last(disp) ? " last" : "");
 	int w = lv_area_get_width(a);
 	const uint16_t *src = (const uint16_t *)px;
 	for (int y = a->y1; y <= a->y2; y++, src += w) {
@@ -90,7 +103,7 @@ static void fb_flush(lv_display_t *disp, const lv_area_t *a, uint8_t *px)
  * for one read even if the finger already lifted. */
 static int touch_fd = -1;
 static int abs_xmin, abs_xmax, abs_ymin, abs_ymax;
-static int touch_x, touch_y, touch_down, touch_latched, slot;
+static int touch_x, touch_y, touch_down, touch_latched, slot, primary = -1;
 
 static int touch_open(void)
 {
@@ -112,17 +125,42 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
 	(void)indev;
 	struct input_event ev;
+	static int calls;
+	static long last_report;
+	if (debug && ++calls && dbg_ms() - last_report > 2000) {
+		last_report = dbg_ms();
+		errno = 0;
+		ssize_t r = read(touch_fd, &ev, 0);
+		fprintf(stderr, "%ld touch reader alive: %d calls, probe read %zd (%s)\n",
+		        last_report, calls, r, strerror(errno));
+	}
 	while (read(touch_fd, &ev, sizeof ev) == sizeof ev) {
 		if (ev.type != EV_ABS) continue;
-		if (ev.code == ABS_MT_SLOT) slot = ev.value;
-		if (slot != 0) continue;
+		if (debug > 1) fprintf(stderr, "%ld ev abs 0x%x = %d (slot %d, primary %d)\n",
+		                       dbg_ms(), ev.code, ev.value, slot, primary);
+		if (ev.code == ABS_MT_SLOT) { slot = ev.value; continue; }
+		/* the driver numbers contacts in rotating slots: follow the slot of the first finger */
+		if (ev.code == ABS_MT_TRACKING_ID && ev.value >= 0 && primary < 0) primary = slot;
+		if (slot != primary) continue;
 		if (ev.code == ABS_MT_POSITION_X)
 			touch_x = (ev.value - abs_xmin) * (scr_w - 1) / (abs_xmax - abs_xmin);
 		else if (ev.code == ABS_MT_POSITION_Y)
 			touch_y = (ev.value - abs_ymin) * (scr_h - 1) / (abs_ymax - abs_ymin);
 		else if (ev.code == ABS_MT_TRACKING_ID) {
 			touch_down = ev.value >= 0;
-			if (touch_down) touch_latched = 1;
+			if (touch_down) {
+				touch_latched = 1;
+				if (debug) {
+					long evms = ev.time.tv_sec * 1000L + ev.time.tv_usec / 1000;
+					struct timespec rt; clock_gettime(CLOCK_REALTIME, &rt);
+					dbg_down = dbg_ms();
+					fprintf(stderr, "%ld touch-down read %ld ms after the kernel event\n", dbg_down,
+					        rt.tv_sec * 1000L + rt.tv_nsec / 1000000L - evms);
+				}
+			} else {
+				primary = -1;                       /* first finger lifted */
+				if (debug) fprintf(stderr, "%ld touch-up at %d,%d\n", dbg_ms(), touch_x, touch_y);
+			}
 		}
 	}
 	data->point.x = touch_x;
@@ -204,6 +242,8 @@ static void key_event(lv_event_t *e)          /* on touch-down, like the keyboar
 	if (id == LV_BUTTONMATRIX_BUTTON_NONE) return;
 	const char *k = lv_buttonmatrix_get_button_text(m, id);
 	if (!k) return;
+	if (debug) fprintf(stderr, "%ld key %s at %d,%d (+%ld ms after touch)\n", dbg_ms(), k,
+	                   touch_x, touch_y, dbg_ms() - dbg_down);
 	buzz();
 	if (!strcmp(k, "DEL")) {
 		size_t n = strlen(pin);
@@ -347,6 +387,13 @@ static int read_hash(void)
 	return ok && hash[0] == '$' ? 0 : -1;
 }
 
+static uint32_t tick_ms(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint32_t)(ts.tv_sec * 1000U + ts.tv_nsec / 1000000U);
+}
+
 static long now_ms(void)
 {
 	struct timespec ts;
@@ -361,6 +408,7 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (argc == 4 && !strcmp(argv[2], "--test-pin")) test_pin = argv[3];
+	debug = getenv("S10_SHELL_DEBUG") ? atoi(getenv("S10_SHELL_DEBUG")) : 0;
 	if (!test_pin && read_hash() < 0) {
 		fprintf(stderr, "s10-shell: no PIN set (%s); not locking\n", PIN_HASH);
 		return 1;
@@ -375,6 +423,7 @@ int main(int argc, char **argv)
 	}
 
 	lv_init();
+	lv_tick_set_cb(tick_ms);                  /* LVGL's clock: timers, touch reading, animations */
 	lv_display_t *disp = lv_display_create(scr_w, scr_h);
 	lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
 	static uint8_t *buf;
