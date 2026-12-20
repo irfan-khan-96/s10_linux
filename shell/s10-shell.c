@@ -237,10 +237,7 @@ static void try_pin(void)
 
 static void key_event(lv_event_t *e)          /* on touch-down, like the keyboard */
 {
-	lv_obj_t *m = lv_event_get_target(e);
-	uint32_t id = lv_buttonmatrix_get_selected_button(m);
-	if (id == LV_BUTTONMATRIX_BUTTON_NONE) return;
-	const char *k = lv_buttonmatrix_get_button_text(m, id);
+	const char *k = lv_event_get_user_data(e);
 	if (!k) return;
 	if (debug) fprintf(stderr, "%ld key %s at %d,%d (+%ld ms after touch)\n", dbg_ms(), k,
 	                   touch_x, touch_y, dbg_ms() - dbg_down);
@@ -354,27 +351,37 @@ static void build_lock_screen(void)
 	tick(NULL);
 	lv_timer_create(tick, 1000, NULL);
 
-	static const char *map[] = { "1", "2", "3", "\n", "4", "5", "6", "\n",
-	                             "7", "8", "9", "\n", "DEL", "0", "OK", "" };
-	lv_obj_t *pad = lv_buttonmatrix_create(scr);
-	lv_buttonmatrix_set_map(pad, map);
-	lv_obj_set_size(pad, scr_w - 120, 1640);
-	lv_obj_align(pad, LV_ALIGN_BOTTOM_MID, 0, -80);
-	lv_obj_set_style_bg_opa(pad, LV_OPA_TRANSP, 0);
-	lv_obj_set_style_border_width(pad, 0, 0);
-	lv_obj_set_style_pad_all(pad, 0, 0);
-	lv_obj_set_style_pad_gap(pad, 36, 0);
-	lv_obj_set_style_bg_color(pad, C_KEY, LV_PART_ITEMS);
-	lv_obj_set_style_bg_opa(pad, LV_OPA_COVER, LV_PART_ITEMS);
-	lv_obj_set_style_border_color(pad, C_DIM, LV_PART_ITEMS);
-	lv_obj_set_style_border_width(pad, 3, LV_PART_ITEMS);
-	lv_obj_set_style_radius(pad, 0, LV_PART_ITEMS);
-	lv_obj_set_style_shadow_width(pad, 0, LV_PART_ITEMS);
-	lv_obj_set_style_text_font(pad, big, LV_PART_ITEMS);
-	lv_obj_set_style_text_color(pad, C_TEXT, LV_PART_ITEMS);
-	lv_obj_set_style_bg_color(pad, C_TEXT, LV_PART_ITEMS | LV_STATE_PRESSED);
-	lv_obj_set_style_text_color(pad, C_BG, LV_PART_ITEMS | LV_STATE_PRESSED);
-	lv_obj_add_event_cb(pad, key_event, LV_EVENT_PRESSED, NULL);
+	/* 12 separate buttons, not one button matrix: a press then redraws only that key
+	 * (the matrix repainted all 12 keys, about 100 ms, on every press) */
+	static const char *keys[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK" };
+	const int gap = 36, left = 60, bottom = 80;
+	const int kw = (scr_w - 2 * left - 2 * gap) / 3, kh = (1640 - 3 * gap) / 4;
+	const int top = scr_h - bottom - (4 * kh + 3 * gap);
+	static lv_style_t key, pressed;
+	lv_style_init(&key);
+	lv_style_set_bg_color(&key, C_KEY);
+	lv_style_set_bg_opa(&key, LV_OPA_COVER);
+	lv_style_set_border_color(&key, C_DIM);
+	lv_style_set_border_width(&key, 3);
+	lv_style_set_radius(&key, 0);
+	lv_style_set_shadow_width(&key, 0);
+	lv_style_set_text_font(&key, big);
+	lv_style_set_text_color(&key, C_TEXT);
+	lv_style_init(&pressed);
+	lv_style_set_bg_color(&pressed, C_TEXT);
+	lv_style_set_text_color(&pressed, C_BG);
+	for (int i = 0; i < 12; i++) {
+		lv_obj_t *b = lv_button_create(scr);
+		lv_obj_remove_style_all(b);
+		lv_obj_add_style(b, &key, 0);
+		lv_obj_add_style(b, &pressed, LV_STATE_PRESSED);
+		lv_obj_set_size(b, kw, kh);
+		lv_obj_set_pos(b, left + (i % 3) * (kw + gap), top + (i / 3) * (kh + gap));
+		lv_obj_t *t = lv_label_create(b);
+		lv_label_set_text(t, keys[i]);
+		lv_obj_center(t);
+		lv_obj_add_event_cb(b, key_event, LV_EVENT_PRESSED, (void *)keys[i]);
+	}
 }
 
 static int read_hash(void)
