@@ -1,0 +1,14 @@
+#!/bin/sh
+# Lock screen PIN for the S10 terminal (run with sudo):
+#   s10-lock set    choose a PIN (4-12 digits); stored as a salted SHA-512 hash, root only
+#   s10-lock off    no lock screen
+#   s10-lock now    lock right away
+#   s10-lock        show whether a PIN is set
+case "$1" in
+set) exec /usr/bin/s10-shell set-pin ;;
+off) rm -f /etc/s10-lock && echo "Lock screen off." ;;
+now) [ -e /etc/s10-lock ] || { echo "No PIN set: sudo s10-lock set"; exit 1; }
+     setsid /usr/bin/s10-shell lock >>/var/log/s10-shell.log 2>&1 & ;;
+"") [ -e /etc/s10-lock ] && echo "Lock screen on (PIN set)." || echo "Lock screen off (no PIN): sudo s10-lock set" ;;
+*)  echo "usage: s10-lock [set|off|now]"; exit 2 ;;
+esac

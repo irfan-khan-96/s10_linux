@@ -13,7 +13,9 @@
 #define _GNU_SOURCE
 #include "lvgl/lvgl.h"
 #include <crypt.h>
+#include <dirent.h>
 #include <errno.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <linux/fb.h>
 #include <linux/input.h>
@@ -22,6 +24,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -242,12 +245,13 @@ static void try_pin(void)
 	lv_label_set_text_fmt(status_lbl, delay ? "WRONG PIN - WAIT %d S" : "WRONG PIN", delay);
 }
 
-static void key_event(lv_event_t *e)          /* on touch-down, like the keyboard */
+#define ACTIVITY "/run/s10-shell-activity"
+
+static void press_key(const char *k)
 {
-	const char *k = lv_event_get_user_data(e);
-	if (!k) return;
-	if (debug) fprintf(stderr, "%ld key %s at %d,%d (+%ld ms after touch)\n", dbg_ms(), k,
-	                   touch_x, touch_y, dbg_ms() - dbg_down);
+	/* tell s10-idle-blank someone is typing (it cannot see grabbed touches) */
+	int a = open(ACTIVITY, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (a >= 0) close(a);
 	buzz();
 	if (!strcmp(k, "DEL")) {
 		size_t n = strlen(pin);
@@ -260,6 +264,125 @@ static void key_event(lv_event_t *e)          /* on touch-down, like the keyboar
 	}
 	if (time(NULL) >= wait_until) lv_label_set_text(status_lbl, "");
 	show_slots();
+}
+
+static void key_event(lv_event_t *e)          /* on touch-down, like the keyboard */
+{
+	const char *k = lv_event_get_user_data(e);
+	if (!k) return;
+	if (debug) fprintf(stderr, "%ld key %s at %d,%d (+%ld ms after touch)\n", dbg_ms(), k,
+	                   touch_x, touch_y, dbg_ms() - dbg_down);
+	press_key(k);
+}
+
+/* ---- the session: keep the terminal, keyboard and USB keyboards away while locked ---- */
+#define LOCKED   "/run/s10-locked"
+#define TMUX_SOCK "/tmp/tmux-10000/default"
+#define MAX_KBD  16
+
+static int kbd_fd[MAX_KBD], n_kbd;
+static volatile sig_atomic_t stop_requested;
+
+static pid_t find_pid(const char *comm, const char *cmdline_has)
+{
+	DIR *d = opendir("/proc");
+	struct dirent *e;
+	pid_t found = 0;
+	if (!d) return 0;
+	while (!found && (e = readdir(d))) {
+		char path[64], buf[256];
+		pid_t pid = atoi(e->d_name);
+		if (pid <= 0) continue;
+		snprintf(path, sizeof path, "/proc/%d/%s", pid, comm ? "comm" : "cmdline");
+		FILE *f = fopen(path, "r");
+		if (!f) continue;
+		size_t n = fread(buf, 1, sizeof buf - 1, f);
+		fclose(f);
+		buf[n] = 0;
+		if (comm) { buf[strcspn(buf, "\n")] = 0; if (!strcmp(buf, comm)) found = pid; }
+		else if (strstr(buf, cmdline_has)) found = pid;   /* argv[0] only: cmdline is NUL-separated */
+	}
+	closedir(d);
+	return found;
+}
+
+/* Grab every keyboard-like device except the phone buttons (gpio_keys: s10-idle-blank needs
+ * Power to switch the screen), so no key press reaches the paused terminal. */
+static void grab_keyboards(void)
+{
+	for (int i = 0; i < 32 && n_kbd < MAX_KBD; i++) {
+		char path[32], name[64] = "";
+		unsigned long keys[KEY_MAX / (8 * sizeof(long)) + 1] = { 0 };
+		snprintf(path, sizeof path, "/dev/input/event%d", i);
+		int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+		if (fd < 0) continue;
+		ioctl(fd, EVIOCGNAME(sizeof name), name);
+		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
+		int has_a = keys[KEY_A / (8 * sizeof(long))] & (1UL << (KEY_A % (8 * sizeof(long))));
+		if (!has_a || !strcmp(name, "gpio_keys") || ioctl(fd, EVIOCGRAB, 1) < 0) { close(fd); continue; }
+		kbd_fd[n_kbd++] = fd;
+		if (debug) fprintf(stderr, "grabbed keyboard %s (%s)\n", path, name);
+	}
+}
+
+/* digits, Backspace and Enter from a USB keyboard type the PIN too */
+static void read_keyboards(void)
+{
+	static const char *digit[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+	for (int i = 0; i < n_kbd; i++) {
+		struct input_event ev;
+		while (read(kbd_fd[i], &ev, sizeof ev) == sizeof ev) {
+			if (ev.type != EV_KEY || ev.value != 1) continue;
+			int c = ev.code;
+			if (c >= KEY_1 && c <= KEY_9) press_key(digit[c - KEY_1 + 1]);
+			else if (c == KEY_0) press_key("0");
+			else if (c >= KEY_KP7 && c <= KEY_KP9) press_key(digit[c - KEY_KP7 + 7]);
+			else if (c >= KEY_KP4 && c <= KEY_KP6) press_key(digit[c - KEY_KP4 + 4]);
+			else if (c >= KEY_KP1 && c <= KEY_KP3) press_key(digit[c - KEY_KP1 + 1]);
+			else if (c == KEY_KP0) press_key("0");
+			else if (c == KEY_BACKSPACE) press_key("DEL");
+			else if (c == KEY_ENTER || c == KEY_KPENTER) press_key("OK");
+		}
+	}
+}
+
+static pid_t fbterm_pid;
+
+static void session_begin(void)
+{
+	int fd = open(LOCKED, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (fd >= 0) { dprintf(fd, "%d\n", getpid()); close(fd); }
+	fbterm_pid = find_pid("fbterm", NULL);
+	if (fbterm_pid) kill(fbterm_pid, SIGSTOP);    /* the terminal must not draw over us */
+	grab_keyboards();
+}
+
+static void session_end(void)
+{
+	for (int i = 0; i < n_kbd; i++) { ioctl(kbd_fd[i], EVIOCGRAB, 0); close(kbd_fd[i]); }
+	n_kbd = 0;
+	unlink(LOCKED);
+	if (fbterm_pid) kill(fbterm_pid, SIGCONT);
+	/* repaint: tmux redraws every cell through fbterm, then the keyboard redraws itself */
+	if (fork() == 0) {
+		execlp("tmux", "tmux", "-S", TMUX_SOCK, "refresh-client", (char *)NULL);
+		_exit(127);
+	}
+	pid_t osk = find_pid(NULL, "/usr/bin/s10-osk");
+	if (osk) kill(osk, SIGUSR1);
+}
+
+static void on_stop(int sig) { (void)sig; stop_requested = 1; }
+
+/* already locked (another s10-shell holds the lock marker and is alive)? */
+static int already_locked(void)
+{
+	FILE *f = fopen(LOCKED, "r");
+	int pid = 0;
+	if (!f) return 0;
+	if (fscanf(f, "%d", &pid) != 1) pid = 0;
+	fclose(f);
+	return pid > 0 && pid != getpid() && kill(pid, 0) == 0;
 }
 
 /* ---- status line, clock ---- */
@@ -426,10 +549,53 @@ static long now_ms(void)
 	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
 
+/* s10-shell set-pin: ask twice (no echo), store a salted SHA-512 crypt hash, root only */
+static int read_secret(const char *prompt, char *out, size_t len)
+{
+	struct termios old, quiet;
+	int tty = isatty(0);
+	fputs(prompt, stderr);
+	if (tty) { tcgetattr(0, &old); quiet = old; quiet.c_lflag &= ~ECHO; tcsetattr(0, TCSANOW, &quiet); }
+	int ok = fgets(out, len, stdin) != NULL;
+	if (tty) { tcsetattr(0, TCSANOW, &old); fputc('\n', stderr); }
+	out[strcspn(out, "\r\n")] = 0;
+	return ok;
+}
+
+static int set_pin(void)
+{
+	char a[64], b[64], salt[32] = "$6$";
+	static const char set[] = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+	if (!read_secret("New PIN (4-12 digits): ", a, sizeof a) || !read_secret("Again: ", b, sizeof b)) return 1;
+	size_t n = strlen(a);
+	if (strcmp(a, b)) { fprintf(stderr, "The PINs differ; nothing changed.\n"); return 1; }
+	if (n < 4 || n > PIN_MAX || strspn(a, "0123456789") != n) {
+		fprintf(stderr, "Use 4 to %d digits; nothing changed.\n", PIN_MAX);
+		return 1;
+	}
+	unsigned char r[16];
+	FILE *u = fopen("/dev/urandom", "r");
+	if (!u || fread(r, 1, sizeof r, u) != sizeof r) { fprintf(stderr, "no randomness\n"); return 1; }
+	fclose(u);
+	for (int i = 0; i < 16; i++) salt[3 + i] = set[r[i] % 64];
+	salt[19] = '$'; salt[20] = 0;
+	const char *h = crypt(a, salt);
+	memset(a, 0, sizeof a); memset(b, 0, sizeof b);
+	if (!h || strncmp(h, "$6$", 3)) { fprintf(stderr, "crypt failed\n"); return 1; }
+	int fd = open(PIN_HASH ".new", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	if (fd < 0) { perror(PIN_HASH); return 1; }
+	dprintf(fd, "%s\n", h);
+	close(fd);
+	if (rename(PIN_HASH ".new", PIN_HASH) < 0) { perror(PIN_HASH); return 1; }
+	fprintf(stderr, "PIN set. The phone locks when the screen goes off.\n");
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
+	if (argc == 2 && !strcmp(argv[1], "set-pin")) return set_pin();
 	if (argc < 2 || strcmp(argv[1], "lock")) {
-		fprintf(stderr, "usage: s10-shell lock [--test-pin N]\n");
+		fprintf(stderr, "usage: s10-shell lock [--test-pin N] | s10-shell set-pin\n");
 		return 2;
 	}
 	if (argc == 4 && !strcmp(argv[2], "--test-pin")) test_pin = argv[3];
@@ -438,6 +604,11 @@ int main(int argc, char **argv)
 		fprintf(stderr, "s10-shell: no PIN set (%s); not locking\n", PIN_HASH);
 		return 1;
 	}
+	if (already_locked()) return 0;
+	signal(SIGTERM, on_stop);
+	signal(SIGINT, on_stop);
+	signal(SIGHUP, on_stop);
+	signal(SIGCHLD, SIG_IGN);                 /* the tmux refresh child needs no waiting */
 	if (fb_open() < 0) {
 		fprintf(stderr, "s10-shell: %s: %s\n", FBDEV, strerror(errno));
 		return 1;
@@ -465,16 +636,19 @@ int main(int argc, char **argv)
 	lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
 	lv_indev_set_read_cb(indev, touch_read);
 
+	session_begin();
 	build_lock_screen();
 
 	long start = now_ms();
-	while (!unlocked) {
+	while (!unlocked && !stop_requested) {
 		uint32_t idle = lv_timer_handler();
+		read_keyboards();
 		if (test_pin && now_ms() - start > 90000) break;   /* development safety exit */
 		usleep((idle > 5 ? 5 : idle) * 1000);               /* poll touch every 5 ms */
 	}
 	ioctl(touch_fd, EVIOCGRAB, 0);
 	close(touch_fd);
 	memset(pin, 0, sizeof pin);
+	session_end();
 	return unlocked ? 0 : 3;
 }
