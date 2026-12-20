@@ -299,8 +299,9 @@ static pid_t find_pid(const char *comm, const char *cmdline_has)
 		size_t n = fread(buf, 1, sizeof buf - 1, f);
 		fclose(f);
 		buf[n] = 0;
-		if (comm) { buf[strcspn(buf, "\n")] = 0; if (!strcmp(buf, comm)) found = pid; }
-		else if (strstr(buf, cmdline_has)) found = pid;   /* argv[0] only: cmdline is NUL-separated */
+		if (comm) { buf[strcspn(buf, "\n")] = 0; if (!strcmp(buf, comm)) found = pid; continue; }
+		for (size_t i = 0; i < n; i++) if (!buf[i]) buf[i] = ' ';   /* cmdline is NUL-separated */
+		if (strstr(buf, cmdline_has)) found = pid;
 	}
 	closedir(d);
 	return found;
@@ -362,10 +363,19 @@ static void session_end(void)
 	for (int i = 0; i < n_kbd; i++) { ioctl(kbd_fd[i], EVIOCGRAB, 0); close(kbd_fd[i]); }
 	n_kbd = 0;
 	unlink(LOCKED);
+	/* black first, so no lock-screen pixels survive where nobody repaints (the gap between
+	 * the terminal's last row and the keyboard, or a hidden keyboard's strip) */
+	if (fb_mem) {
+		memset(fb_mem + fb_page, 0, (size_t)fb_stride * scr_h);
+		if (fb_fd >= 0) ioctl(fb_fd, FBIOPAN_DISPLAY, &fb_var);
+	}
 	if (fbterm_pid) kill(fbterm_pid, SIGCONT);
 	/* repaint: tmux redraws every cell through fbterm, then the keyboard redraws itself */
+	/* from outside tmux there is no "current client": name each one */
 	if (fork() == 0) {
-		execlp("tmux", "tmux", "-S", TMUX_SOCK, "refresh-client", (char *)NULL);
+		execl("/bin/sh", "sh", "-c",
+		      "for c in $(tmux -S " TMUX_SOCK " list-clients -F '#{client_name}'); do "
+		      "tmux -S " TMUX_SOCK " refresh-client -t \"$c\"; done", (char *)NULL);
 		_exit(127);
 	}
 	pid_t osk = find_pid(NULL, "/usr/bin/s10-osk");
