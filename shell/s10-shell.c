@@ -48,6 +48,8 @@ static int scr_w, scr_h;
 static uint8_t *fb_mem;
 static long fb_stride, fb_page;           /* bytes per row; byte offset of the visible page */
 static int scan_period = 3;
+static int fb_fd = -1;
+static struct fb_var_screeninfo fb_var;
 
 static int fb_open(void)
 {
@@ -56,13 +58,14 @@ static int fb_open(void)
 	int fd = open(FBDEV, O_RDWR | O_CLOEXEC);
 	if (fd < 0) return -1;
 	if (ioctl(fd, FBIOGET_VSCREENINFO, &var) < 0 || ioctl(fd, FBIOGET_FSCREENINFO, &fix) < 0) return -1;
+	fb_var = var;
+	fb_fd = fd;
 	if (var.bits_per_pixel != 16) { errno = EINVAL; return -1; }
 	scr_w = var.xres;
 	scr_h = var.yres;
 	fb_stride = fix.line_length;
 	fb_page = (long)var.yoffset * fb_stride;
 	fb_mem = mmap(NULL, fix.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	close(fd);
 	if (fb_mem == MAP_FAILED) return -1;
 	FILE *f = fopen(SCANLINES, "r");
 	if (f) { if (fscanf(f, "%d", &scan_period) != 1) scan_period = 3; fclose(f); }
@@ -93,6 +96,10 @@ static void fb_flush(lv_display_t *disp, const lv_area_t *a, uint8_t *px)
 		else
 			memcpy(dst, src, w * 2);
 	}
+	/* command-mode panel: push the finished frame now instead of waiting for the
+	 * refresher's next round (up to ~33 ms) */
+	if (lv_display_flush_is_last(disp) && fb_fd >= 0)
+		ioctl(fb_fd, FBIOPAN_DISPLAY, &fb_var);
 	lv_display_flush_ready(disp);
 }
 
@@ -397,6 +404,14 @@ static int read_hash(void)
 	return ok && hash[0] == '$' ? 0 : -1;
 }
 
+static void render_ev(lv_event_t *e)      /* debug: how long each frame takes to render */
+{
+	static long start;
+	if (lv_event_get_code(e) == LV_EVENT_RENDER_START) start = dbg_ms();
+	else if (dbg_down) fprintf(stderr, "%ld frame rendered in %ld ms (+%ld ms after touch)\n",
+	                           dbg_ms(), dbg_ms() - start, dbg_ms() - dbg_down);
+}
+
 static uint32_t tick_ms(void)
 {
 	struct timespec ts;
@@ -441,6 +456,10 @@ int main(int argc, char **argv)
 	buf = malloc(bufsize);
 	lv_display_set_buffers(disp, buf, NULL, bufsize, LV_DISPLAY_RENDER_MODE_PARTIAL);
 	lv_display_set_flush_cb(disp, fb_flush);
+	if (debug) {
+		lv_display_add_event_cb(disp, render_ev, LV_EVENT_RENDER_START, NULL);
+		lv_display_add_event_cb(disp, render_ev, LV_EVENT_RENDER_READY, NULL);
+	}
 
 	lv_indev_t *indev = lv_indev_create();
 	lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
