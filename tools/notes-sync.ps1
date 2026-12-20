@@ -16,9 +16,10 @@ $phone = ssh -o BatchMode=yes s10 s10-notes-commit 2>&1
 if ($LASTEXITCODE -ne 0) { Log "notes: FAILED on the phone: $phone"; exit 1 }
 
 if (-not (Test-Path "$Notes\.git")) {
-	git clone -q s10:notes $Notes 2>&1 | Out-Null
+	# keep the phone's LF line endings: Git for Windows would otherwise rewrite every file to
+	# CRLF on checkout, and the next sync would commit them all as changed
+	git clone -q -c core.autocrlf=false s10:notes $Notes 2>&1 | Out-Null   # set before checkout, kept in the copy's config
 	if ($LASTEXITCODE -ne 0) { Log "notes: FAILED to clone from the phone"; exit 1 }
-	git -C $Notes config core.autocrlf false
 	git -C $Notes config user.name "PC"
 	git -C $Notes config user.email "farmer@pc"
 	Log "notes: first copy in $Notes ($phone)"
