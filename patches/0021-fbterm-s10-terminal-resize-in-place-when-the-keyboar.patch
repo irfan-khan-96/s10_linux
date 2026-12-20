@@ -1,7 +1,7 @@
 From a8ad70d2b8a3a0f6f14ed315fa492ea6583f8658 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 22:43:04 +0100
-Subject: [PATCH 21/53] fbterm, s10-terminal: resize in place when the keyboard
+Subject: [PATCH 21/57] fbterm, s10-terminal: resize in place when the keyboard
  shows or hides
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,74 @@
+From 46e76846ced592768ceaad519c2854c03d865247 Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Sun, 20 Dec 2026 09:47:23 +0100
+Subject: [PATCH 56/57] s10-terminal r30: lock screen hands the screen back
+ cleanly (black, then tmux repaints each client, keyboard found and redrawn)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD    |  4 ++--
+ device/downstream/s10-terminal/s10-shell.c | 16 +++++++++++++---
+ 2 files changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index adae72bfac..90d4a5f7c7 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,7 +2,7 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=29
++pkgrel=30
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+@@ -114,7 +114,7 @@ package() {
+ 
+ sha512sums="
+ 684571dcb279a60d6f36b86bd4e79e9f58d017708cd370eab8d832dc999f7502e37b8fdf9ba8432f7984dd220cdc8dae18fa22dd3fd59dea397f39c3d45f6834  lvgl-9.2.2.tar.gz
+-c4bdfce267f94944d2ab5fb914ec09ffd020a01255a4c3217826e24850ecf9b5b0220ce9aed682f185ed648f52755572d0726c3039240a3a7cdc5ce06a42f25c  s10-shell.c
++d24cf9115dbc4a2f0f007d7a3bc61c68d2181437608e6de82498d7c1ba78e821e01f7d633e9193ade4a9194898f0b089d2dafe5dd08487bafeb485fcf7e13668  s10-shell.c
+ ad578929b209c674b610e4e3b71d3cfb6f23a9ce45e6d2b2e3f51d6ca8799de72d7e8c757c29ce60292df632b8012d4c5aed04b0d5d78698d63ab9897e3ecdb8  lv_conf.h
+ 59380ca92d276a42471c6ff0e6cca1480787cf1e715f9b162cece8d3cd4d7db4802c89f7f198a7221ff84eb30ee3260e58a4724487922a49bfcf854b52301612  s10-shell.mk
+ cce79e22f17b8dae54ec58fcc934d055e382c3178860cdce6ba8a36adb1daf1e5c28534c2ece5465a222b9686eb251ad2550a20bef79abc54d715657278c8a28  s10-lock
+diff --git a/device/downstream/s10-terminal/s10-shell.c b/device/downstream/s10-terminal/s10-shell.c
+index 994eb104f3..72f215d4fe 100644
+--- a/device/downstream/s10-terminal/s10-shell.c
++++ b/device/downstream/s10-terminal/s10-shell.c
+@@ -299,8 +299,9 @@ static pid_t find_pid(const char *comm, const char *cmdline_has)
+ 		size_t n = fread(buf, 1, sizeof buf - 1, f);
+ 		fclose(f);
+ 		buf[n] = 0;
+-		if (comm) { buf[strcspn(buf, "\n")] = 0; if (!strcmp(buf, comm)) found = pid; }
+-		else if (strstr(buf, cmdline_has)) found = pid;   /* argv[0] only: cmdline is NUL-separated */
++		if (comm) { buf[strcspn(buf, "\n")] = 0; if (!strcmp(buf, comm)) found = pid; continue; }
++		for (size_t i = 0; i < n; i++) if (!buf[i]) buf[i] = ' ';   /* cmdline is NUL-separated */
++		if (strstr(buf, cmdline_has)) found = pid;
+ 	}
+ 	closedir(d);
+ 	return found;
+@@ -362,10 +363,19 @@ static void session_end(void)
+ 	for (int i = 0; i < n_kbd; i++) { ioctl(kbd_fd[i], EVIOCGRAB, 0); close(kbd_fd[i]); }
+ 	n_kbd = 0;
+ 	unlink(LOCKED);
++	/* black first, so no lock-screen pixels survive where nobody repaints (the gap between
++	 * the terminal's last row and the keyboard, or a hidden keyboard's strip) */
++	if (fb_mem) {
++		memset(fb_mem + fb_page, 0, (size_t)fb_stride * scr_h);
++		if (fb_fd >= 0) ioctl(fb_fd, FBIOPAN_DISPLAY, &fb_var);
++	}
+ 	if (fbterm_pid) kill(fbterm_pid, SIGCONT);
+ 	/* repaint: tmux redraws every cell through fbterm, then the keyboard redraws itself */
++	/* from outside tmux there is no "current client": name each one */
+ 	if (fork() == 0) {
+-		execlp("tmux", "tmux", "-S", TMUX_SOCK, "refresh-client", (char *)NULL);
++		execl("/bin/sh", "sh", "-c",
++		      "for c in $(tmux -S " TMUX_SOCK " list-clients -F '#{client_name}'); do "
++		      "tmux -S " TMUX_SOCK " refresh-client -t \"$c\"; done", (char *)NULL);
+ 		_exit(127);
+ 	}
+ 	pid_t osk = find_pid(NULL, "/usr/bin/s10-osk");
+-- 
+2.53.0
+

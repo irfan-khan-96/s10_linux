@@ -1,7 +1,7 @@
 From 239d2d902825b781ff633416d0e1c6f8c7967550 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 11:26:42 +0100
-Subject: [PATCH 07/53] device-samsung-beyond1lte-downstream: use msdos
+Subject: [PATCH 07/57] device-samsung-beyond1lte-downstream: use msdos
  partition table
 
 ---

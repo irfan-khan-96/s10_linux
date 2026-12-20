@@ -1,0 +1,77 @@
+From d2774da9564e5cc3d295cdac6d68b6b69413984a Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Sat, 12 Dec 2026 23:23:19 +0100
+Subject: [PATCH 54/57] s10-terminal r28: low battery warning at 15, 10 and 5%
+ (three buzzes and a message that stays until a key press)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD       |  4 ++--
+ device/downstream/s10-terminal/s10-idle-blank | 22 +++++++++++++++++++
+ 2 files changed, 24 insertions(+), 2 deletions(-)
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index b9bfdc83d6..32873873d4 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,7 +2,7 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=27
++pkgrel=28
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+@@ -108,7 +108,7 @@ d8152bc08c65c19b05f917b7c967555df849b352fc45f8262ffff91f5ce72ca4225a8f1d07a283d4
+ d135dab9c73bf9afabd99391496fcad72b93123b785fe4f4f302dbb0c8016278f81c60549d084db5331c89444d509dc8ff6d31af4c7e8d97fbe9284f0735bfb5  s10-awake
+ 5d6bf6cebc10d7e3abc8333b4733cdd3b2bef2d5d8acc88e48f9017e3fa306eb6b0cc60da4a9f0de75954233df4385068e653cf6123fdd6ad795557ba27dde12  s10-write
+ 1dccf16f477ffdc98beca2e72a4e4441ef00e263af6d11729eb48ace2d76dd474cc8b7256181f01bfb2f897038fceb2e873729883944bd301efb554861c11342  write.lua
+-819748d8304e750ef856f1ef35060d0f807f611c6110020701acee7a256c92a3cfb38eb79626c538c42adf2b15f810828a8c592020c8a45b6bc600229c75ab88  s10-idle-blank
++a1e5e8672e338e955fef3094db27e550ceb68f3c5656df9ad390e90101789a14276b28e312c8c38df48891ca49c31834b5808f1b2a8b3f1166d5364a0f69f2d0  s10-idle-blank
+ f5b670528587d518a367b66ae15fd9b5583b7ad666e03051523cf56a1b007469fc5fad535f4d22b12106042e93352b07594ec6dbc4da50766b3757d6e103f12b  s10-touch-absfix
+ 0f06787cbb28a1e53659f3fd410c219d380e17ce771dbf52810bb4a2f246cabd0fde6fba34497bc33b87b21d81d8e368a668013741dced17c84c8b20340714ca  s10-osk-start
+ 36d095a1c678b8107859007b4c34c45ffea2e07a06e6fbaed3616736f13e0e556fffecf69bce551f39fbea00073ea6a4687ea5726c7f61946918ac1849e87896  s10-term
+diff --git a/device/downstream/s10-terminal/s10-idle-blank b/device/downstream/s10-terminal/s10-idle-blank
+index 2fe382f3de..0db709c1c8 100644
+--- a/device/downstream/s10-terminal/s10-idle-blank
++++ b/device/downstream/s10-terminal/s10-idle-blank
+@@ -171,6 +171,27 @@ def wifi_check():
+ def log_line(msg):
+     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}", flush=True)
+ 
++WARN_AT = (15, 10, 5)                          # % on battery: vibrate and show a message
++VIBRATOR = "/sys/class/timed_output/vibrator/enable"
++warned = set()
++
++def battery_warning(cap, status):
++    '''Once per level while discharging: three buzzes and a message in the terminal that
++    stays until a key is pressed (the phone ran flat unnoticed for a month, 2026-11).'''
++    if status != "Discharging" or not cap.isdigit():
++        warned.clear()                         # charging again: warn afresh next time
++        return
++    level = next((w for w in sorted(WARN_AT) if int(cap) <= w), None)
++    if level is None or level in warned:
++        return
++    warned.update(w for w in WARN_AT if w >= level)
++    for _ in range(3):
++        write(VIBRATOR, "300")
++        time.sleep(0.6)
++    run(*TMUX, "display-message", "-d", "0",
++        f"  BATTERY {cap}% - please charge the phone (it shuts down cleanly at {LOW_BATTERY}%)  ")
++    log_line(f"battery warning at {cap}%")
++
+ def log_power():
+     # this fuel gauge reports current_avg in mA (negative while discharging)
+     line = (f"{time.strftime('%Y-%m-%d %H:%M')} {read(BATTERY + '/capacity', '?')}% "
+@@ -253,6 +274,7 @@ while True:
+             log_power()
+         # flat battery: shut down cleanly instead of losing power mid-write
+         cap = read(BATTERY + "/capacity", "100")
++        battery_warning(cap, read(BATTERY + "/status"))
+         if read(BATTERY + "/status") == "Discharging" and cap.isdigit() and int(cap) <= LOW_BATTERY:
+             log_power()
+             run("poweroff")
+-- 
+2.53.0
+

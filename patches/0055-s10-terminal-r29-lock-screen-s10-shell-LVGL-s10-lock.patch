@@ -1,0 +1,2047 @@
+From 92ae3eb4f8d5684186ad731805959dd7a05594eb Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Sun, 20 Dec 2026 09:38:58 +0100
+Subject: [PATCH 55/57] s10-terminal r29: lock screen (s10-shell, LVGL),
+ s10-lock to set a PIN; locks when the screen goes off and at boot
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD       |   27 +-
+ device/downstream/s10-terminal/lv_conf.h      | 1127 +++++++++++++++++
+ device/downstream/s10-terminal/s10-idle-blank |   34 +-
+ device/downstream/s10-terminal/s10-lock       |   14 +
+ device/downstream/s10-terminal/s10-osk        |    8 +-
+ device/downstream/s10-terminal/s10-shell.c    |  654 ++++++++++
+ device/downstream/s10-terminal/s10-shell.mk   |   17 +
+ 7 files changed, 1876 insertions(+), 5 deletions(-)
+ create mode 100644 device/downstream/s10-terminal/lv_conf.h
+ create mode 100644 device/downstream/s10-terminal/s10-lock
+ create mode 100644 device/downstream/s10-terminal/s10-shell.c
+ create mode 100644 device/downstream/s10-terminal/s10-shell.mk
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index 32873873d4..adae72bfac 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,7 +2,7 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=28
++pkgrel=29
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+@@ -32,8 +32,16 @@ depends="
+ 	wordgrinder
+ 	"
+ install="$pkgname.post-install $pkgname.post-upgrade"
++makedepends="linux-headers"
+ options="!check"
++_lvglver=9.2.2
++builddir="$srcdir"
+ source="
++	lvgl-$_lvglver.tar.gz::https://github.com/lvgl/lvgl/archive/refs/tags/v$_lvglver.tar.gz
++	s10-shell.c
++	lv_conf.h
++	s10-shell.mk
++	s10-lock
+ 	s10-osk
+ 	s10-menu
+ 	s10-status
+@@ -67,7 +75,15 @@ source="
+ 	OFL-VT323.txt
+ 	"
+ 
++build() {
++	# the lock screen / touch shell: LVGL (MIT) built in, framebuffer + evdev
++	ln -sfn "$srcdir"/lvgl-$_lvglver "$srcdir"/lvgl
++	make -C "$srcdir" -f s10-shell.mk -j"${JOBS:-4}"
++}
++
+ package() {
++	install -Dm755 "$srcdir"/s10-shell "$pkgdir"/usr/bin/s10-shell
++	install -Dm755 "$srcdir"/s10-lock "$pkgdir"/usr/bin/s10-lock
+ 	for f in s10-osk s10-menu s10-update s10-awake s10-write s10-status s10-splash s10-idle-blank s10-touch-absfix s10-osk-start s10-term; do
+ 		install -Dm755 "$srcdir/$f" "$pkgdir/usr/bin/$f"
+ 	done
+@@ -97,7 +113,12 @@ package() {
+ }
+ 
+ sha512sums="
+-8dd79cccaa1ba2f89fed035b504267a7a135717aafdb140d398b6e5ff9f862cad4394baf35b3e6a91b7265bbf69c8ef3bfadd5b91ec921adc4a83866fabf0d19  s10-osk
++684571dcb279a60d6f36b86bd4e79e9f58d017708cd370eab8d832dc999f7502e37b8fdf9ba8432f7984dd220cdc8dae18fa22dd3fd59dea397f39c3d45f6834  lvgl-9.2.2.tar.gz
++c4bdfce267f94944d2ab5fb914ec09ffd020a01255a4c3217826e24850ecf9b5b0220ce9aed682f185ed648f52755572d0726c3039240a3a7cdc5ce06a42f25c  s10-shell.c
++ad578929b209c674b610e4e3b71d3cfb6f23a9ce45e6d2b2e3f51d6ca8799de72d7e8c757c29ce60292df632b8012d4c5aed04b0d5d78698d63ab9897e3ecdb8  lv_conf.h
++59380ca92d276a42471c6ff0e6cca1480787cf1e715f9b162cece8d3cd4d7db4802c89f7f198a7221ff84eb30ee3260e58a4724487922a49bfcf854b52301612  s10-shell.mk
++cce79e22f17b8dae54ec58fcc934d055e382c3178860cdce6ba8a36adb1daf1e5c28534c2ece5465a222b9686eb251ad2550a20bef79abc54d715657278c8a28  s10-lock
++4f28b6db0649d95a50b41d03ae495c47360844e61f6e39c675176f69e491fd140a667b3b6f9e71f296ff33520b5e1af65c4d1c3437e1a3e1ccbded65b5c97c5a  s10-osk
+ 66ec4d36d9592d37849335038ed8703e9a55bc35e9a16a23f6b2e818218fbaac8e870e0e241b13000db4da7f03f1d716df78cb6cb9f96b2495d938934c6c388c  s10-menu
+ 39bf55c1e453af330e2b67387113c32257da794aa9208ef2d8dcb5311a1c7dfc086387ad67bdb3d1076a9613abedf53450e515fbf1c6f6ed8e6da61b69fbd7b6  s10-status
+ 603b0ba74e8e825ef9ec4eb3c8c28e0286dad98c0a9c278e9ea9dd8177a4cde6ba1fc3b5463e4cb8980685acfb112dcf4443d9c1dda54cf74aa62d54cf109b0d  s10-splash
+@@ -108,7 +129,7 @@ d8152bc08c65c19b05f917b7c967555df849b352fc45f8262ffff91f5ce72ca4225a8f1d07a283d4
+ d135dab9c73bf9afabd99391496fcad72b93123b785fe4f4f302dbb0c8016278f81c60549d084db5331c89444d509dc8ff6d31af4c7e8d97fbe9284f0735bfb5  s10-awake
+ 5d6bf6cebc10d7e3abc8333b4733cdd3b2bef2d5d8acc88e48f9017e3fa306eb6b0cc60da4a9f0de75954233df4385068e653cf6123fdd6ad795557ba27dde12  s10-write
+ 1dccf16f477ffdc98beca2e72a4e4441ef00e263af6d11729eb48ace2d76dd474cc8b7256181f01bfb2f897038fceb2e873729883944bd301efb554861c11342  write.lua
+-a1e5e8672e338e955fef3094db27e550ceb68f3c5656df9ad390e90101789a14276b28e312c8c38df48891ca49c31834b5808f1b2a8b3f1166d5364a0f69f2d0  s10-idle-blank
++a2b32dbeb5e65c3c5200c529bcb70796d266bfeef541ca6cef27b13db5fbbb0dab103a9a5da4967071881a64242248dde0af4b5cadb12de6be66bbb510f24fb5  s10-idle-blank
+ f5b670528587d518a367b66ae15fd9b5583b7ad666e03051523cf56a1b007469fc5fad535f4d22b12106042e93352b07594ec6dbc4da50766b3757d6e103f12b  s10-touch-absfix
+ 0f06787cbb28a1e53659f3fd410c219d380e17ce771dbf52810bb4a2f246cabd0fde6fba34497bc33b87b21d81d8e368a668013741dced17c84c8b20340714ca  s10-osk-start
+ 36d095a1c678b8107859007b4c34c45ffea2e07a06e6fbaed3616736f13e0e556fffecf69bce551f39fbea00073ea6a4687ea5726c7f61946918ac1849e87896  s10-term
+diff --git a/device/downstream/s10-terminal/lv_conf.h b/device/downstream/s10-terminal/lv_conf.h
+new file mode 100644
+index 0000000000..6785eb58dc
+--- /dev/null
++++ b/device/downstream/s10-terminal/lv_conf.h
+@@ -0,0 +1,1127 @@
++﻿/**
++ * @file lv_conf.h
++ * Configuration file for v9.2.2
++ */
++
++/*
++ * Copy this file as `lv_conf.h`
++ * 1. simply next to the `lvgl` folder
++ * 2. or any other places and
++ *    - define `LV_CONF_INCLUDE_SIMPLE`
++ *    - add the path as include path
++ */
++
++/* clang-format off */
++#if 1 /* enabled for s10-shell */
++
++#ifndef LV_CONF_H
++#define LV_CONF_H
++
++/*If you need to include anything here, do it inside the `__ASSEMBLY__` guard */
++#if  0 && defined(__ASSEMBLY__)
++#include "my_include.h"
++#endif
++
++/*====================
++   COLOR SETTINGS
++ *====================*/
++
++/*Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888)*/
++#define LV_COLOR_DEPTH 16
++
++/*=========================
++   STDLIB WRAPPER SETTINGS
++ *=========================*/
++
++/* Possible values
++ * - LV_STDLIB_BUILTIN:     LVGL's built in implementation
++ * - LV_STDLIB_CLIB:        Standard C functions, like malloc, strlen, etc
++ * - LV_STDLIB_MICROPYTHON: MicroPython implementation
++ * - LV_STDLIB_RTTHREAD:    RT-Thread implementation
++ * - LV_STDLIB_CUSTOM:      Implement the functions externally
++ */
++#define LV_USE_STDLIB_MALLOC    LV_STDLIB_CLIB
++#define LV_USE_STDLIB_STRING    LV_STDLIB_CLIB
++#define LV_USE_STDLIB_SPRINTF   LV_STDLIB_CLIB
++
++#define LV_STDINT_INCLUDE       <stdint.h>
++#define LV_STDDEF_INCLUDE       <stddef.h>
++#define LV_STDBOOL_INCLUDE      <stdbool.h>
++#define LV_INTTYPES_INCLUDE     <inttypes.h>
++#define LV_LIMITS_INCLUDE       <limits.h>
++#define LV_STDARG_INCLUDE       <stdarg.h>
++
++#if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
++    /*Size of the memory available for `lv_malloc()` in bytes (>= 2kB)*/
++    #define LV_MEM_SIZE (64 * 1024U)          /*[bytes]*/
++
++    /*Size of the memory expand for `lv_malloc()` in bytes*/
++    #define LV_MEM_POOL_EXPAND_SIZE 0
++
++    /*Set an address for the memory pool instead of allocating it as a normal array. Can be in external SRAM too.*/
++    #define LV_MEM_ADR 0     /*0: unused*/
++    /*Instead of an address give a memory allocator that will be called to get a memory pool for LVGL. E.g. my_malloc*/
++    #if LV_MEM_ADR == 0
++        #undef LV_MEM_POOL_INCLUDE
++        #undef LV_MEM_POOL_ALLOC
++    #endif
++#endif  /*LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN*/
++
++/*====================
++   HAL SETTINGS
++ *====================*/
++
++/*Default display refresh, input device read and animation step period.*/
++#define LV_DEF_REFR_PERIOD  16      /*[ms]*/
++
++/*Default Dot Per Inch. Used to initialize default sizes such as widgets sized, style paddings.
++ *(Not so important, you can adjust it to modify default sizes and spaces)*/
++#define LV_DPI_DEF 550     /*[px/inch]*/
++
++/*=================
++ * OPERATING SYSTEM
++ *=================*/
++/*Select an operating system to use. Possible options:
++ * - LV_OS_NONE
++ * - LV_OS_PTHREAD
++ * - LV_OS_FREERTOS
++ * - LV_OS_CMSIS_RTOS2
++ * - LV_OS_RTTHREAD
++ * - LV_OS_WINDOWS
++ * - LV_OS_MQX
++ * - LV_OS_CUSTOM */
++#define LV_USE_OS   LV_OS_NONE
++
++#if LV_USE_OS == LV_OS_CUSTOM
++    #define LV_OS_CUSTOM_INCLUDE <stdint.h>
++#endif
++#if LV_USE_OS == LV_OS_FREERTOS
++	/*
++	 * Unblocking an RTOS task with a direct notification is 45% faster and uses less RAM
++	 * than unblocking a task using an intermediary object such as a binary semaphore.
++	 * RTOS task notifications can only be used when there is only one task that can be the recipient of the event.
++	 */
++	#define LV_USE_FREERTOS_TASK_NOTIFY 1
++#endif
++
++/*========================
++ * RENDERING CONFIGURATION
++ *========================*/
++
++/*Align the stride of all layers and images to this bytes*/
++#define LV_DRAW_BUF_STRIDE_ALIGN                1
++
++/*Align the start address of draw_buf addresses to this bytes*/
++#define LV_DRAW_BUF_ALIGN                       4
++
++/*Using matrix for transformations.
++ *Requirements:
++    `LV_USE_MATRIX = 1`.
++    The rendering engine needs to support 3x3 matrix transformations.*/
++#define LV_DRAW_TRANSFORM_USE_MATRIX            0
++
++/* If a widget has `style_opa < 255` (not `bg_opa`, `text_opa` etc) or not NORMAL blend mode
++ * it is buffered into a "simple" layer before rendering. The widget can be buffered in smaller chunks.
++ * "Transformed layers" (if `transform_angle/zoom` are set) use larger buffers
++ * and can't be drawn in chunks. */
++
++/*The target buffer size for simple layer chunks.*/
++#define LV_DRAW_LAYER_SIMPLE_BUF_SIZE    (24 * 1024)   /*[bytes]*/
++
++/* The stack size of the drawing thread.
++ * NOTE: If FreeType or ThorVG is enabled, it is recommended to set it to 32KB or more.
++ */
++#define LV_DRAW_THREAD_STACK_SIZE    (8 * 1024)   /*[bytes]*/
++
++#define LV_USE_DRAW_SW 1
++#if LV_USE_DRAW_SW == 1
++
++	/*
++	 * Selectively disable color format support in order to reduce code size.
++	 * NOTE: some features use certain color formats internally, e.g.
++	 * - gradients use RGB888
++	 * - bitmaps with transparency may use ARGB8888
++	 */
++
++	#define LV_DRAW_SW_SUPPORT_RGB565		1
++	#define LV_DRAW_SW_SUPPORT_RGB565A8		1
++	#define LV_DRAW_SW_SUPPORT_RGB888		1
++	#define LV_DRAW_SW_SUPPORT_XRGB8888		1
++	#define LV_DRAW_SW_SUPPORT_ARGB8888		1
++	#define LV_DRAW_SW_SUPPORT_L8			1
++	#define LV_DRAW_SW_SUPPORT_AL88			1
++	#define LV_DRAW_SW_SUPPORT_A8			1
++	#define LV_DRAW_SW_SUPPORT_I1			1
++
++	/* Set the number of draw unit.
++     * > 1 requires an operating system enabled in `LV_USE_OS`
++     * > 1 means multiple threads will render the screen in parallel */
++    #define LV_DRAW_SW_DRAW_UNIT_CNT    1
++
++    /* Use Arm-2D to accelerate the sw render */
++    #define LV_USE_DRAW_ARM2D_SYNC      0
++
++    /* Enable native helium assembly to be compiled */
++    #define LV_USE_NATIVE_HELIUM_ASM    0
++
++    /* 0: use a simple renderer capable of drawing only simple rectangles with gradient, images, texts, and straight lines only
++     * 1: use a complex renderer capable of drawing rounded corners, shadow, skew lines, and arcs too */
++    #define LV_DRAW_SW_COMPLEX          1
++
++    #if LV_DRAW_SW_COMPLEX == 1
++        /*Allow buffering some shadow calculation.
++        *LV_DRAW_SW_SHADOW_CACHE_SIZE is the max. shadow size to buffer, where shadow size is `shadow_width + radius`
++        *Caching has LV_DRAW_SW_SHADOW_CACHE_SIZE^2 RAM cost*/
++        #define LV_DRAW_SW_SHADOW_CACHE_SIZE 0
++
++        /* Set number of maximally cached circle data.
++        * The circumference of 1/4 circle are saved for anti-aliasing
++        * radius * 4 bytes are used per circle (the most often used radiuses are saved)
++        * 0: to disable caching */
++        #define LV_DRAW_SW_CIRCLE_CACHE_SIZE 4
++    #endif
++
++    #define  LV_USE_DRAW_SW_ASM     LV_DRAW_SW_ASM_NONE
++
++    #if LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_CUSTOM
++        #define  LV_DRAW_SW_ASM_CUSTOM_INCLUDE ""
++    #endif
++
++    /* Enable drawing complex gradients in software: linear at an angle, radial or conical */
++    #define LV_USE_DRAW_SW_COMPLEX_GRADIENTS    0
++#endif
++
++/* Use NXP's VG-Lite GPU on iMX RTxxx platforms. */
++#define LV_USE_DRAW_VGLITE 0
++
++#if LV_USE_DRAW_VGLITE
++    /* Enable blit quality degradation workaround recommended for screen's dimension > 352 pixels. */
++    #define LV_USE_VGLITE_BLIT_SPLIT 0
++
++    #if LV_USE_OS
++        /* Use additional draw thread for VG-Lite processing.*/
++        #define LV_USE_VGLITE_DRAW_THREAD 1
++
++        #if LV_USE_VGLITE_DRAW_THREAD
++            /* Enable VGLite draw async. Queue multiple tasks and flash them once to the GPU. */
++            #define LV_USE_VGLITE_DRAW_ASYNC 1
++        #endif
++    #endif
++
++    /* Enable VGLite asserts. */
++    #define LV_USE_VGLITE_ASSERT 0
++#endif
++
++/* Use NXP's PXP on iMX RTxxx platforms. */
++#define LV_USE_PXP 0
++
++#if LV_USE_PXP
++    /* Use PXP for drawing.*/
++    #define LV_USE_DRAW_PXP 1
++
++    /* Use PXP to rotate display.*/
++    #define LV_USE_ROTATE_PXP 0
++
++    #if LV_USE_DRAW_PXP && LV_USE_OS
++        /* Use additional draw thread for PXP processing.*/
++        #define LV_USE_PXP_DRAW_THREAD 1
++    #endif
++
++    /* Enable PXP asserts. */
++    #define LV_USE_PXP_ASSERT 0
++#endif
++
++/* Use Renesas Dave2D on RA  platforms. */
++#define LV_USE_DRAW_DAVE2D 0
++
++/* Draw using cached SDL textures*/
++#define LV_USE_DRAW_SDL 0
++
++/* Use VG-Lite GPU. */
++#define LV_USE_DRAW_VG_LITE 0
++
++#if LV_USE_DRAW_VG_LITE
++    /* Enable VG-Lite custom external 'gpu_init()' function */
++    #define LV_VG_LITE_USE_GPU_INIT 0
++
++    /* Enable VG-Lite assert. */
++    #define LV_VG_LITE_USE_ASSERT 0
++
++    /* VG-Lite flush commit trigger threshold. GPU will try to batch these many draw tasks. */
++    #define LV_VG_LITE_FLUSH_MAX_COUNT 8
++
++    /* Enable border to simulate shadow
++     * NOTE: which usually improves performance,
++     * but does not guarantee the same rendering quality as the software. */
++    #define LV_VG_LITE_USE_BOX_SHADOW 0
++
++    /* VG-Lite gradient maximum cache number.
++     * NOTE: The memory usage of a single gradient image is 4K bytes.
++     */
++    #define LV_VG_LITE_GRAD_CACHE_CNT 32
++
++    /* VG-Lite stroke maximum cache number.
++     */
++    #define LV_VG_LITE_STROKE_CACHE_CNT 32
++
++#endif
++
++/*=======================
++ * FEATURE CONFIGURATION
++ *=======================*/
++
++/*-------------
++ * Logging
++ *-----------*/
++
++/*Enable the log module*/
++#define LV_USE_LOG 0
++#if LV_USE_LOG
++
++    /*How important log should be added:
++    *LV_LOG_LEVEL_TRACE       A lot of logs to give detailed information
++    *LV_LOG_LEVEL_INFO        Log important events
++    *LV_LOG_LEVEL_WARN        Log if something unwanted happened but didn't cause a problem
++    *LV_LOG_LEVEL_ERROR       Only critical issue, when the system may fail
++    *LV_LOG_LEVEL_USER        Only logs added by the user
++    *LV_LOG_LEVEL_NONE        Do not log anything*/
++    #define LV_LOG_LEVEL LV_LOG_LEVEL_WARN
++
++    /*1: Print the log with 'printf';
++    *0: User need to register a callback with `lv_log_register_print_cb()`*/
++    #define LV_LOG_PRINTF 0
++
++    /*Set callback to print the logs.
++     *E.g `my_print`. The prototype should be `void my_print(lv_log_level_t level, const char * buf)`
++     *Can be overwritten by `lv_log_register_print_cb`*/
++    //#define LV_LOG_PRINT_CB
++
++    /*1: Enable print timestamp;
++     *0: Disable print timestamp*/
++    #define LV_LOG_USE_TIMESTAMP 1
++
++    /*1: Print file and line number of the log;
++     *0: Do not print file and line number of the log*/
++    #define LV_LOG_USE_FILE_LINE 1
++
++
++    /*Enable/disable LV_LOG_TRACE in modules that produces a huge number of logs*/
++    #define LV_LOG_TRACE_MEM        1
++    #define LV_LOG_TRACE_TIMER      1
++    #define LV_LOG_TRACE_INDEV      1
++    #define LV_LOG_TRACE_DISP_REFR  1
++    #define LV_LOG_TRACE_EVENT      1
++    #define LV_LOG_TRACE_OBJ_CREATE 1
++    #define LV_LOG_TRACE_LAYOUT     1
++    #define LV_LOG_TRACE_ANIM       1
++    #define LV_LOG_TRACE_CACHE      1
++
++#endif  /*LV_USE_LOG*/
++
++/*-------------
++ * Asserts
++ *-----------*/
++
++/*Enable asserts if an operation is failed or an invalid data is found.
++ *If LV_USE_LOG is enabled an error message will be printed on failure*/
++#define LV_USE_ASSERT_NULL          1   /*Check if the parameter is NULL. (Very fast, recommended)*/
++#define LV_USE_ASSERT_MALLOC        1   /*Checks is the memory is successfully allocated or no. (Very fast, recommended)*/
++#define LV_USE_ASSERT_STYLE         0   /*Check if the styles are properly initialized. (Very fast, recommended)*/
++#define LV_USE_ASSERT_MEM_INTEGRITY 0   /*Check the integrity of `lv_mem` after critical operations. (Slow)*/
++#define LV_USE_ASSERT_OBJ           0   /*Check the object's type and existence (e.g. not deleted). (Slow)*/
++
++/*Add a custom handler when assert happens e.g. to restart the MCU*/
++#define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
++#define LV_ASSERT_HANDLER while(1);   /*Halt by default*/
++
++/*-------------
++ * Debug
++ *-----------*/
++
++/*1: Draw random colored rectangles over the redrawn areas*/
++#define LV_USE_REFR_DEBUG 0
++
++/*1: Draw a red overlay for ARGB layers and a green overlay for RGB layers*/
++#define LV_USE_LAYER_DEBUG 0
++
++/*1: Draw overlays with different colors for each draw_unit's tasks.
++ *Also add the index number of the draw unit on white background.
++ *For layers add the index number of the draw unit on black background.*/
++#define LV_USE_PARALLEL_DRAW_DEBUG 0
++
++/*-------------
++ * Others
++ *-----------*/
++
++#define LV_ENABLE_GLOBAL_CUSTOM 0
++#if LV_ENABLE_GLOBAL_CUSTOM
++    /*Header to include for the custom 'lv_global' function"*/
++    #define LV_GLOBAL_CUSTOM_INCLUDE <stdint.h>
++#endif
++
++/*Default cache size in bytes.
++ *Used by image decoders such as `lv_lodepng` to keep the decoded image in the memory.
++ *If size is not set to 0, the decoder will fail to decode when the cache is full.
++ *If size is 0, the cache function is not enabled and the decoded mem will be released immediately after use.*/
++#define LV_CACHE_DEF_SIZE       0
++
++/*Default number of image header cache entries. The cache is used to store the headers of images
++ *The main logic is like `LV_CACHE_DEF_SIZE` but for image headers.*/
++#define LV_IMAGE_HEADER_CACHE_DEF_CNT 0
++
++/*Number of stops allowed per gradient. Increase this to allow more stops.
++ *This adds (sizeof(lv_color_t) + 1) bytes per additional stop*/
++#define LV_GRADIENT_MAX_STOPS   2
++
++/* Adjust color mix functions rounding. GPUs might calculate color mix (blending) differently.
++ * 0: round down, 64: round up from x.75, 128: round up from half, 192: round up from x.25, 254: round up */
++#define LV_COLOR_MIX_ROUND_OFS  0
++
++/* Add 2 x 32 bit variables to each lv_obj_t to speed up getting style properties */
++#define LV_OBJ_STYLE_CACHE      0
++
++/* Add `id` field to `lv_obj_t` */
++#define LV_USE_OBJ_ID           0
++
++/* Automatically assign an ID when obj is created */
++#define LV_OBJ_ID_AUTO_ASSIGN   LV_USE_OBJ_ID
++
++/*Use the builtin obj ID handler functions:
++* - lv_obj_assign_id:       Called when a widget is created. Use a separate counter for each widget class as an ID.
++* - lv_obj_id_compare:      Compare the ID to decide if it matches with a requested value.
++* - lv_obj_stringify_id:    Return e.g. "button3"
++* - lv_obj_free_id:         Does nothing, as there is no memory allocation  for the ID.
++* When disabled these functions needs to be implemented by the user.*/
++#define LV_USE_OBJ_ID_BUILTIN   1
++
++/*Use obj property set/get API*/
++#define LV_USE_OBJ_PROPERTY 0
++
++/*Enable property name support*/
++#define LV_USE_OBJ_PROPERTY_NAME 1
++
++/* VG-Lite Simulator */
++/*Requires: LV_USE_THORVG_INTERNAL or LV_USE_THORVG_EXTERNAL */
++#define LV_USE_VG_LITE_THORVG  0
++
++#if LV_USE_VG_LITE_THORVG
++
++    /*Enable LVGL's blend mode support*/
++    #define LV_VG_LITE_THORVG_LVGL_BLEND_SUPPORT 0
++
++    /*Enable YUV color format support*/
++    #define LV_VG_LITE_THORVG_YUV_SUPPORT 0
++
++    /*Enable Linear gradient extension support*/
++    #define LV_VG_LITE_THORVG_LINEAR_GRADIENT_EXT_SUPPORT 0
++
++    /*Enable 16 pixels alignment*/
++    #define LV_VG_LITE_THORVG_16PIXELS_ALIGN 1
++
++    /*Buffer address alignment*/
++    #define LV_VG_LITE_THORVG_BUF_ADDR_ALIGN 64
++
++    /*Enable multi-thread render*/
++    #define LV_VG_LITE_THORVG_THREAD_RENDER 0
++
++#endif
++
++/*=====================
++ *  COMPILER SETTINGS
++ *====================*/
++
++/*For big endian systems set to 1*/
++#define LV_BIG_ENDIAN_SYSTEM 0
++
++/*Define a custom attribute to `lv_tick_inc` function*/
++#define LV_ATTRIBUTE_TICK_INC
++
++/*Define a custom attribute to `lv_timer_handler` function*/
++#define LV_ATTRIBUTE_TIMER_HANDLER
++
++/*Define a custom attribute to `lv_display_flush_ready` function*/
++#define LV_ATTRIBUTE_FLUSH_READY
++
++/*Required alignment size for buffers*/
++#define LV_ATTRIBUTE_MEM_ALIGN_SIZE 1
++
++/*Will be added where memories needs to be aligned (with -Os data might not be aligned to boundary by default).
++ * E.g. __attribute__((aligned(4)))*/
++#define LV_ATTRIBUTE_MEM_ALIGN
++
++/*Attribute to mark large constant arrays for example font's bitmaps*/
++#define LV_ATTRIBUTE_LARGE_CONST
++
++/*Compiler prefix for a big array declaration in RAM*/
++#define LV_ATTRIBUTE_LARGE_RAM_ARRAY
++
++/*Place performance critical functions into a faster memory (e.g RAM)*/
++#define LV_ATTRIBUTE_FAST_MEM
++
++/*Export integer constant to binding. This macro is used with constants in the form of LV_<CONST> that
++ *should also appear on LVGL binding API such as MicroPython.*/
++#define LV_EXPORT_CONST_INT(int_value) struct _silence_gcc_warning /*The default value just prevents GCC warning*/
++
++/*Prefix all global extern data with this*/
++#define LV_ATTRIBUTE_EXTERN_DATA
++
++/* Use `float` as `lv_value_precise_t` */
++#define LV_USE_FLOAT            0
++
++/*Enable matrix support
++ *Requires `LV_USE_FLOAT = 1`*/
++#define LV_USE_MATRIX           0
++
++/*Include `lvgl_private.h` in `lvgl.h` to access internal data and functions by default*/
++#define LV_USE_PRIVATE_API		0
++
++/*==================
++ *   FONT USAGE
++ *===================*/
++
++/*Montserrat fonts with ASCII range and some symbols using bpp = 4
++ *https://fonts.google.com/specimen/Montserrat*/
++#define LV_FONT_MONTSERRAT_8  0
++#define LV_FONT_MONTSERRAT_10 0
++#define LV_FONT_MONTSERRAT_12 0
++#define LV_FONT_MONTSERRAT_14 1
++#define LV_FONT_MONTSERRAT_16 0
++#define LV_FONT_MONTSERRAT_18 0
++#define LV_FONT_MONTSERRAT_20 0
++#define LV_FONT_MONTSERRAT_22 0
++#define LV_FONT_MONTSERRAT_24 0
++#define LV_FONT_MONTSERRAT_26 0
++#define LV_FONT_MONTSERRAT_28 0
++#define LV_FONT_MONTSERRAT_30 0
++#define LV_FONT_MONTSERRAT_32 0
++#define LV_FONT_MONTSERRAT_34 0
++#define LV_FONT_MONTSERRAT_36 0
++#define LV_FONT_MONTSERRAT_38 0
++#define LV_FONT_MONTSERRAT_40 0
++#define LV_FONT_MONTSERRAT_42 0
++#define LV_FONT_MONTSERRAT_44 0
++#define LV_FONT_MONTSERRAT_46 0
++#define LV_FONT_MONTSERRAT_48 0
++
++/*Demonstrate special features*/
++#define LV_FONT_MONTSERRAT_28_COMPRESSED 0  /*bpp = 3*/
++#define LV_FONT_DEJAVU_16_PERSIAN_HEBREW 0  /*Hebrew, Arabic, Persian letters and all their forms*/
++#define LV_FONT_SIMSUN_14_CJK            0  /*1000 most common CJK radicals*/
++#define LV_FONT_SIMSUN_16_CJK            0  /*1000 most common CJK radicals*/
++
++/*Pixel perfect monospace fonts*/
++#define LV_FONT_UNSCII_8  0
++#define LV_FONT_UNSCII_16 0
++
++/*Optionally declare custom fonts here.
++ *You can use these fonts as default font too and they will be available globally.
++ *E.g. #define LV_FONT_CUSTOM_DECLARE   LV_FONT_DECLARE(my_font_1) LV_FONT_DECLARE(my_font_2)*/
++#define LV_FONT_CUSTOM_DECLARE
++
++/*Always set a default font*/
++#define LV_FONT_DEFAULT &lv_font_montserrat_14
++
++/*Enable handling large font and/or fonts with a lot of characters.
++ *The limit depends on the font size, font face and bpp.
++ *Compiler error will be triggered if a font needs it.*/
++#define LV_FONT_FMT_TXT_LARGE 0
++
++/*Enables/disables support for compressed fonts.*/
++#define LV_USE_FONT_COMPRESSED 0
++
++/*Enable drawing placeholders when glyph dsc is not found*/
++#define LV_USE_FONT_PLACEHOLDER 1
++
++/*=================
++ *  TEXT SETTINGS
++ *=================*/
++
++/**
++ * Select a character encoding for strings.
++ * Your IDE or editor should have the same character encoding
++ * - LV_TXT_ENC_UTF8
++ * - LV_TXT_ENC_ASCII
++ */
++#define LV_TXT_ENC LV_TXT_ENC_UTF8
++
++/*Can break (wrap) texts on these chars*/
++#define LV_TXT_BREAK_CHARS " ,.;:-_)]}"
++
++/*If a word is at least this long, will break wherever "prettiest"
++ *To disable, set to a value <= 0*/
++#define LV_TXT_LINE_BREAK_LONG_LEN 0
++
++/*Minimum number of characters in a long word to put on a line before a break.
++ *Depends on LV_TXT_LINE_BREAK_LONG_LEN.*/
++#define LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN 3
++
++/*Minimum number of characters in a long word to put on a line after a break.
++ *Depends on LV_TXT_LINE_BREAK_LONG_LEN.*/
++#define LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN 3
++
++/*Support bidirectional texts. Allows mixing Left-to-Right and Right-to-Left texts.
++ *The direction will be processed according to the Unicode Bidirectional Algorithm:
++ *https://www.w3.org/International/articles/inline-bidi-markup/uba-basics*/
++#define LV_USE_BIDI 0
++#if LV_USE_BIDI
++    /*Set the default direction. Supported values:
++    *`LV_BASE_DIR_LTR` Left-to-Right
++    *`LV_BASE_DIR_RTL` Right-to-Left
++    *`LV_BASE_DIR_AUTO` detect texts base direction*/
++    #define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
++#endif
++
++/*Enable Arabic/Persian processing
++ *In these languages characters should be replaced with another form based on their position in the text*/
++#define LV_USE_ARABIC_PERSIAN_CHARS 0
++
++/*==================
++ * WIDGETS
++ *================*/
++
++/*Documentation of the widgets: https://docs.lvgl.io/latest/en/html/widgets/index.html*/
++
++#define LV_WIDGETS_HAS_DEFAULT_VALUE  1
++
++#define LV_USE_ANIMIMG    1
++
++#define LV_USE_ARC        1
++
++#define LV_USE_BAR        1
++
++#define LV_USE_BUTTON        1
++
++#define LV_USE_BUTTONMATRIX  1
++
++#define LV_USE_CALENDAR   1
++#if LV_USE_CALENDAR
++    #define LV_CALENDAR_WEEK_STARTS_MONDAY 0
++    #if LV_CALENDAR_WEEK_STARTS_MONDAY
++        #define LV_CALENDAR_DEFAULT_DAY_NAMES {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
++    #else
++        #define LV_CALENDAR_DEFAULT_DAY_NAMES {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
++    #endif
++
++    #define LV_CALENDAR_DEFAULT_MONTH_NAMES {"January", "February", "March",  "April", "May",  "June", "July", "August", "September", "October", "November", "December"}
++    #define LV_USE_CALENDAR_HEADER_ARROW 1
++    #define LV_USE_CALENDAR_HEADER_DROPDOWN 1
++    #define LV_USE_CALENDAR_CHINESE 0
++#endif  /*LV_USE_CALENDAR*/
++
++#define LV_USE_CANVAS     1
++
++#define LV_USE_CHART      1
++
++#define LV_USE_CHECKBOX   1
++
++#define LV_USE_DROPDOWN   1   /*Requires: lv_label*/
++
++#define LV_USE_IMAGE      1   /*Requires: lv_label*/
++
++#define LV_USE_IMAGEBUTTON     1
++
++#define LV_USE_KEYBOARD   1
++
++#define LV_USE_LABEL      1
++#if LV_USE_LABEL
++    #define LV_LABEL_TEXT_SELECTION 1 /*Enable selecting text of the label*/
++    #define LV_LABEL_LONG_TXT_HINT 1  /*Store some extra info in labels to speed up drawing of very long texts*/
++    #define LV_LABEL_WAIT_CHAR_COUNT 3  /*The count of wait chart*/
++#endif
++
++#define LV_USE_LED        1
++
++#define LV_USE_LINE       1
++
++#define LV_USE_LIST       1
++
++#define LV_USE_LOTTIE     0  /*Requires: lv_canvas, thorvg */
++
++#define LV_USE_MENU       1
++
++#define LV_USE_MSGBOX     1
++
++#define LV_USE_ROLLER     1   /*Requires: lv_label*/
++
++#define LV_USE_SCALE      1
++
++#define LV_USE_SLIDER     1   /*Requires: lv_bar*/
++
++#define LV_USE_SPAN       1
++#if LV_USE_SPAN
++    /*A line text can contain maximum num of span descriptor */
++    #define LV_SPAN_SNIPPET_STACK_SIZE 64
++#endif
++
++#define LV_USE_SPINBOX    1
++
++#define LV_USE_SPINNER    1
++
++#define LV_USE_SWITCH     1
++
++#define LV_USE_TEXTAREA   1   /*Requires: lv_label*/
++#if LV_USE_TEXTAREA != 0
++    #define LV_TEXTAREA_DEF_PWD_SHOW_TIME 1500    /*ms*/
++#endif
++
++#define LV_USE_TABLE      1
++
++#define LV_USE_TABVIEW    1
++
++#define LV_USE_TILEVIEW   1
++
++#define LV_USE_WIN        1
++
++/*==================
++ * THEMES
++ *==================*/
++
++/*A simple, impressive and very complete theme*/
++#define LV_USE_THEME_DEFAULT 1
++#if LV_USE_THEME_DEFAULT
++
++    /*0: Light mode; 1: Dark mode*/
++    #define LV_THEME_DEFAULT_DARK 0
++
++    /*1: Enable grow on press*/
++    #define LV_THEME_DEFAULT_GROW 1
++
++    /*Default transition time in [ms]*/
++    #define LV_THEME_DEFAULT_TRANSITION_TIME 80
++#endif /*LV_USE_THEME_DEFAULT*/
++
++/*A very simple theme that is a good starting point for a custom theme*/
++#define LV_USE_THEME_SIMPLE 1
++
++/*A theme designed for monochrome displays*/
++#define LV_USE_THEME_MONO 1
++
++/*==================
++ * LAYOUTS
++ *==================*/
++
++/*A layout similar to Flexbox in CSS.*/
++#define LV_USE_FLEX 1
++
++/*A layout similar to Grid in CSS.*/
++#define LV_USE_GRID 1
++
++/*====================
++ * 3RD PARTS LIBRARIES
++ *====================*/
++
++/*File system interfaces for common APIs */
++
++/*Setting a default driver letter allows skipping the driver prefix in filepaths*/
++#define LV_FS_DEFAULT_DRIVE_LETTER '\0'
++
++/*API for fopen, fread, etc*/
++#define LV_USE_FS_STDIO 1
++#if LV_USE_FS_STDIO
++    #define LV_FS_STDIO_LETTER 'A'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++    #define LV_FS_STDIO_PATH ""         /*Set the working directory. File/directory paths will be appended to it.*/
++    #define LV_FS_STDIO_CACHE_SIZE 0    /*>0 to cache this number of bytes in lv_fs_read()*/
++#endif
++
++/*API for open, read, etc*/
++#define LV_USE_FS_POSIX 0
++#if LV_USE_FS_POSIX
++    #define LV_FS_POSIX_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++    #define LV_FS_POSIX_PATH ""         /*Set the working directory. File/directory paths will be appended to it.*/
++    #define LV_FS_POSIX_CACHE_SIZE 0    /*>0 to cache this number of bytes in lv_fs_read()*/
++#endif
++
++/*API for CreateFile, ReadFile, etc*/
++#define LV_USE_FS_WIN32 0
++#if LV_USE_FS_WIN32
++    #define LV_FS_WIN32_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++    #define LV_FS_WIN32_PATH ""         /*Set the working directory. File/directory paths will be appended to it.*/
++    #define LV_FS_WIN32_CACHE_SIZE 0    /*>0 to cache this number of bytes in lv_fs_read()*/
++#endif
++
++/*API for FATFS (needs to be added separately). Uses f_open, f_read, etc*/
++#define LV_USE_FS_FATFS 0
++#if LV_USE_FS_FATFS
++    #define LV_FS_FATFS_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++    #define LV_FS_FATFS_CACHE_SIZE 0    /*>0 to cache this number of bytes in lv_fs_read()*/
++#endif
++
++/*API for memory-mapped file access. */
++#define LV_USE_FS_MEMFS 0
++#if LV_USE_FS_MEMFS
++    #define LV_FS_MEMFS_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++#endif
++
++/*API for LittleFs. */
++#define LV_USE_FS_LITTLEFS 0
++#if LV_USE_FS_LITTLEFS
++    #define LV_FS_LITTLEFS_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++#endif
++
++/*API for Arduino LittleFs. */
++#define LV_USE_FS_ARDUINO_ESP_LITTLEFS 0
++#if LV_USE_FS_ARDUINO_ESP_LITTLEFS
++    #define LV_FS_ARDUINO_ESP_LITTLEFS_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++#endif
++
++/*API for Arduino Sd. */
++#define LV_USE_FS_ARDUINO_SD 0
++#if LV_USE_FS_ARDUINO_SD
++    #define LV_FS_ARDUINO_SD_LETTER '\0'     /*Set an upper cased letter on which the drive will accessible (e.g. 'A')*/
++#endif
++
++/*LODEPNG decoder library*/
++#define LV_USE_LODEPNG 0
++
++/*PNG decoder(libpng) library*/
++#define LV_USE_LIBPNG 0
++
++/*BMP decoder library*/
++#define LV_USE_BMP 0
++
++/* JPG + split JPG decoder library.
++ * Split JPG is a custom format optimized for embedded systems. */
++#define LV_USE_TJPGD 0
++
++/* libjpeg-turbo decoder library.
++ * Supports complete JPEG specifications and high-performance JPEG decoding. */
++#define LV_USE_LIBJPEG_TURBO 0
++
++/*GIF decoder library*/
++#define LV_USE_GIF 0
++#if LV_USE_GIF
++    /*GIF decoder accelerate*/
++    #define LV_GIF_CACHE_DECODE_DATA 0
++#endif
++
++
++/*Decode bin images to RAM*/
++#define LV_BIN_DECODER_RAM_LOAD 0
++
++/*RLE decompress library*/
++#define LV_USE_RLE 0
++
++/*QR code library*/
++#define LV_USE_QRCODE 0
++
++/*Barcode code library*/
++#define LV_USE_BARCODE 0
++
++/*FreeType library*/
++#define LV_USE_FREETYPE 0
++#if LV_USE_FREETYPE
++    /*Let FreeType to use LVGL memory and file porting*/
++    #define LV_FREETYPE_USE_LVGL_PORT 0
++
++    /*Cache count of the glyphs in FreeType. It means the number of glyphs that can be cached.
++     *The higher the value, the more memory will be used.*/
++    #define LV_FREETYPE_CACHE_FT_GLYPH_CNT 256
++#endif
++
++/* Built-in TTF decoder */
++#define LV_USE_TINY_TTF 1
++#if LV_USE_TINY_TTF
++    /* Enable loading TTF data from files */
++    #define LV_TINY_TTF_FILE_SUPPORT 1
++    #define LV_TINY_TTF_CACHE_GLYPH_CNT 256
++#endif
++
++/*Rlottie library*/
++#define LV_USE_RLOTTIE 0
++
++/*Enable Vector Graphic APIs
++ *Requires `LV_USE_MATRIX = 1`*/
++#define LV_USE_VECTOR_GRAPHIC  0
++
++/* Enable ThorVG (vector graphics library) from the src/libs folder */
++#define LV_USE_THORVG_INTERNAL 0
++
++/* Enable ThorVG by assuming that its installed and linked to the project */
++#define LV_USE_THORVG_EXTERNAL 0
++
++/*Use lvgl built-in LZ4 lib*/
++#define LV_USE_LZ4_INTERNAL  0
++
++/*Use external LZ4 library*/
++#define LV_USE_LZ4_EXTERNAL  0
++
++/*FFmpeg library for image decoding and playing videos
++ *Supports all major image formats so do not enable other image decoder with it*/
++#define LV_USE_FFMPEG 0
++#if LV_USE_FFMPEG
++    /*Dump input information to stderr*/
++    #define LV_FFMPEG_DUMP_FORMAT 0
++#endif
++
++/*==================
++ * OTHERS
++ *==================*/
++
++/*1: Enable API to take snapshot for object*/
++#define LV_USE_SNAPSHOT 0
++
++/*1: Enable system monitor component*/
++#define LV_USE_SYSMON   0
++#if LV_USE_SYSMON
++    /*Get the idle percentage. E.g. uint32_t my_get_idle(void);*/
++    #define LV_SYSMON_GET_IDLE lv_timer_get_idle
++
++    /*1: Show CPU usage and FPS count
++     * Requires `LV_USE_SYSMON = 1`*/
++    #define LV_USE_PERF_MONITOR 0
++    #if LV_USE_PERF_MONITOR
++        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_RIGHT
++
++        /*0: Displays performance data on the screen, 1: Prints performance data using log.*/
++        #define LV_USE_PERF_MONITOR_LOG_MODE 0
++    #endif
++
++    /*1: Show the used memory and the memory fragmentation
++     * Requires `LV_USE_STDLIB_MALLOC = LV_STDLIB_BUILTIN`
++     * Requires `LV_USE_SYSMON = 1`*/
++    #define LV_USE_MEM_MONITOR 0
++    #if LV_USE_MEM_MONITOR
++        #define LV_USE_MEM_MONITOR_POS LV_ALIGN_BOTTOM_LEFT
++    #endif
++
++#endif /*LV_USE_SYSMON*/
++
++/*1: Enable the runtime performance profiler*/
++#define LV_USE_PROFILER 0
++#if LV_USE_PROFILER
++    /*1: Enable the built-in profiler*/
++    #define LV_USE_PROFILER_BUILTIN 1
++    #if LV_USE_PROFILER_BUILTIN
++        /*Default profiler trace buffer size*/
++        #define LV_PROFILER_BUILTIN_BUF_SIZE (16 * 1024)     /*[bytes]*/
++    #endif
++
++    /*Header to include for the profiler*/
++    #define LV_PROFILER_INCLUDE "lvgl/src/misc/lv_profiler_builtin.h"
++
++    /*Profiler start point function*/
++    #define LV_PROFILER_BEGIN    LV_PROFILER_BUILTIN_BEGIN
++
++    /*Profiler end point function*/
++    #define LV_PROFILER_END      LV_PROFILER_BUILTIN_END
++
++    /*Profiler start point function with custom tag*/
++    #define LV_PROFILER_BEGIN_TAG LV_PROFILER_BUILTIN_BEGIN_TAG
++
++    /*Profiler end point function with custom tag*/
++    #define LV_PROFILER_END_TAG   LV_PROFILER_BUILTIN_END_TAG
++#endif
++
++/*1: Enable Monkey test*/
++#define LV_USE_MONKEY 0
++
++/*1: Enable grid navigation*/
++#define LV_USE_GRIDNAV 0
++
++/*1: Enable lv_obj fragment*/
++#define LV_USE_FRAGMENT 0
++
++/*1: Support using images as font in label or span widgets */
++#define LV_USE_IMGFONT 0
++
++/*1: Enable an observer pattern implementation*/
++#define LV_USE_OBSERVER 1
++
++/*1: Enable Pinyin input method*/
++/*Requires: lv_keyboard*/
++#define LV_USE_IME_PINYIN 0
++#if LV_USE_IME_PINYIN
++    /*1: Use default thesaurus*/
++    /*If you do not use the default thesaurus, be sure to use `lv_ime_pinyin` after setting the thesaurus*/
++    #define LV_IME_PINYIN_USE_DEFAULT_DICT 1
++    /*Set the maximum number of candidate panels that can be displayed*/
++    /*This needs to be adjusted according to the size of the screen*/
++    #define LV_IME_PINYIN_CAND_TEXT_NUM 6
++
++    /*Use 9 key input(k9)*/
++    #define LV_IME_PINYIN_USE_K9_MODE      1
++    #if LV_IME_PINYIN_USE_K9_MODE == 1
++        #define LV_IME_PINYIN_K9_CAND_TEXT_NUM 3
++    #endif /*LV_IME_PINYIN_USE_K9_MODE*/
++#endif
++
++/*1: Enable file explorer*/
++/*Requires: lv_table*/
++#define LV_USE_FILE_EXPLORER                     0
++#if LV_USE_FILE_EXPLORER
++    /*Maximum length of path*/
++    #define LV_FILE_EXPLORER_PATH_MAX_LEN        (128)
++    /*Quick access bar, 1:use, 0:not use*/
++    /*Requires: lv_list*/
++    #define LV_FILE_EXPLORER_QUICK_ACCESS        1
++#endif
++
++/*==================
++ * DEVICES
++ *==================*/
++
++/*Use SDL to open window on PC and handle mouse and keyboard*/
++#define LV_USE_SDL              0
++#if LV_USE_SDL
++    #define LV_SDL_INCLUDE_PATH     <SDL2/SDL.h>
++    #define LV_SDL_RENDER_MODE      LV_DISPLAY_RENDER_MODE_DIRECT   /*LV_DISPLAY_RENDER_MODE_DIRECT is recommended for best performance*/
++    #define LV_SDL_BUF_COUNT        1    /*1 or 2*/
++    #define LV_SDL_ACCELERATED      1    /*1: Use hardware acceleration*/
++    #define LV_SDL_FULLSCREEN       0    /*1: Make the window full screen by default*/
++    #define LV_SDL_DIRECT_EXIT      1    /*1: Exit the application when all SDL windows are closed*/
++    #define LV_SDL_MOUSEWHEEL_MODE  LV_SDL_MOUSEWHEEL_MODE_ENCODER  /*LV_SDL_MOUSEWHEEL_MODE_ENCODER/CROWN*/
++#endif
++
++/*Use X11 to open window on Linux desktop and handle mouse and keyboard*/
++#define LV_USE_X11              0
++#if LV_USE_X11
++    #define LV_X11_DIRECT_EXIT         1  /*Exit the application when all X11 windows have been closed*/
++    #define LV_X11_DOUBLE_BUFFER       1  /*Use double buffers for rendering*/
++    /*select only 1 of the following render modes (LV_X11_RENDER_MODE_PARTIAL preferred!)*/
++    #define LV_X11_RENDER_MODE_PARTIAL 1  /*Partial render mode (preferred)*/
++    #define LV_X11_RENDER_MODE_DIRECT  0  /*direct render mode*/
++    #define LV_X11_RENDER_MODE_FULL    0  /*Full render mode*/
++#endif
++
++/*Use Wayland to open a window and handle input on Linux or BSD desktops */
++#define LV_USE_WAYLAND          0
++#if LV_USE_WAYLAND
++    #define LV_WAYLAND_WINDOW_DECORATIONS   0    /*Draw client side window decorations only necessary on Mutter/GNOME*/
++    #define LV_WAYLAND_WL_SHELL             0    /*Use the legacy wl_shell protocol instead of the default XDG shell*/
++#endif
++
++/*Driver for /dev/fb*/
++#define LV_USE_LINUX_FBDEV      1
++#if LV_USE_LINUX_FBDEV
++    #define LV_LINUX_FBDEV_BSD           0
++    #define LV_LINUX_FBDEV_RENDER_MODE   LV_DISPLAY_RENDER_MODE_PARTIAL
++    #define LV_LINUX_FBDEV_BUFFER_COUNT  0
++    #define LV_LINUX_FBDEV_BUFFER_SIZE   60
++#endif
++
++/*Use Nuttx to open window and handle touchscreen*/
++#define LV_USE_NUTTX    0
++
++#if LV_USE_NUTTX
++    #define LV_USE_NUTTX_LIBUV    0
++
++    /*Use Nuttx custom init API to open window and handle touchscreen*/
++    #define LV_USE_NUTTX_CUSTOM_INIT    0
++
++    /*Driver for /dev/lcd*/
++    #define LV_USE_NUTTX_LCD      0
++    #if LV_USE_NUTTX_LCD
++        #define LV_NUTTX_LCD_BUFFER_COUNT    0
++        #define LV_NUTTX_LCD_BUFFER_SIZE     60
++    #endif
++
++    /*Driver for /dev/input*/
++    #define LV_USE_NUTTX_TOUCHSCREEN    0
++
++#endif
++
++/*Driver for /dev/dri/card*/
++#define LV_USE_LINUX_DRM        0
++
++/*Interface for TFT_eSPI*/
++#define LV_USE_TFT_ESPI         0
++
++/*Driver for evdev input devices*/
++#define LV_USE_EVDEV    0
++
++/*Driver for libinput input devices*/
++#define LV_USE_LIBINPUT    0
++
++#if LV_USE_LIBINPUT
++    #define LV_LIBINPUT_BSD    0
++
++    /*Full keyboard support*/
++    #define LV_LIBINPUT_XKB             0
++    #if LV_LIBINPUT_XKB
++        /*"setxkbmap -query" can help find the right values for your keyboard*/
++        #define LV_LIBINPUT_XKB_KEY_MAP { .rules = NULL, .model = "pc101", .layout = "us", .variant = NULL, .options = NULL }
++    #endif
++#endif
++
++/*Drivers for LCD devices connected via SPI/parallel port*/
++#define LV_USE_ST7735        0
++#define LV_USE_ST7789        0
++#define LV_USE_ST7796        0
++#define LV_USE_ILI9341       0
++
++#define LV_USE_GENERIC_MIPI (LV_USE_ST7735 | LV_USE_ST7789 | LV_USE_ST7796 | LV_USE_ILI9341)
++
++/*Driver for Renesas GLCD*/
++#define LV_USE_RENESAS_GLCDC    0
++
++/* LVGL Windows backend */
++#define LV_USE_WINDOWS    0
++
++/* Use OpenGL to open window on PC and handle mouse and keyboard */
++#define LV_USE_OPENGLES   0
++#if LV_USE_OPENGLES
++    #define LV_USE_OPENGLES_DEBUG        1    /* Enable or disable debug for opengles */
++#endif
++
++/* QNX Screen display and input drivers */
++#define LV_USE_QNX              0
++#if LV_USE_QNX
++    #define LV_QNX_BUF_COUNT        1    /*1 or 2*/
++#endif
++
++/*==================
++* EXAMPLES
++*==================*/
++
++/*Enable the examples to be built with the library*/
++#define LV_BUILD_EXAMPLES 0
++
++/*===================
++ * DEMO USAGE
++ ====================*/
++
++/*Show some widget. It might be required to increase `LV_MEM_SIZE` */
++#define LV_USE_DEMO_WIDGETS 0
++
++/*Demonstrate the usage of encoder and keyboard*/
++#define LV_USE_DEMO_KEYPAD_AND_ENCODER 0
++
++/*Benchmark your system*/
++#define LV_USE_DEMO_BENCHMARK 0
++
++/*Render test for each primitives. Requires at least 480x272 display*/
++#define LV_USE_DEMO_RENDER 0
++
++/*Stress test for LVGL*/
++#define LV_USE_DEMO_STRESS 0
++
++/*Music player demo*/
++#define LV_USE_DEMO_MUSIC 0
++#if LV_USE_DEMO_MUSIC
++    #define LV_DEMO_MUSIC_SQUARE    0
++    #define LV_DEMO_MUSIC_LANDSCAPE 0
++    #define LV_DEMO_MUSIC_ROUND     0
++    #define LV_DEMO_MUSIC_LARGE     0
++    #define LV_DEMO_MUSIC_AUTO_PLAY 0
++#endif
++
++/*Flex layout demo*/
++#define LV_USE_DEMO_FLEX_LAYOUT     0
++
++/*Smart-phone like multi-language demo*/
++#define LV_USE_DEMO_MULTILANG       0
++
++/*Widget transformation demo*/
++#define LV_USE_DEMO_TRANSFORM       0
++
++/*Demonstrate scroll settings*/
++#define LV_USE_DEMO_SCROLL          0
++
++/*Vector graphic demo*/
++#define LV_USE_DEMO_VECTOR_GRAPHIC  0
++
++/*--END OF LV_CONF_H--*/
++
++#endif /*LV_CONF_H*/
++
++#endif /*End of "Content enable"*/
+diff --git a/device/downstream/s10-terminal/s10-idle-blank b/device/downstream/s10-terminal/s10-idle-blank
+index 0db709c1c8..8f0e380b5c 100644
+--- a/device/downstream/s10-terminal/s10-idle-blank
++++ b/device/downstream/s10-terminal/s10-idle-blank
+@@ -107,6 +107,32 @@ def power_saving(on):
+ 
+ STATE = "/run/s10-blanked"  # "1" while off, "0" just after waking (read by s10-osk)
+ 
++# Lock screen (s10-shell): started when the screen goes off and at boot, if a PIN is set
++# (sudo s10-lock set). It grabs the touchscreen, so its key presses reach us as the mtime
++# of ACTIVITY; while locked the screen goes off after IDLE_LOCKED seconds without one.
++PIN_FILE = "/etc/s10-lock"
++LOCKED = "/run/s10-locked"
++ACTIVITY = "/run/s10-shell-activity"
++SHELL = "/usr/bin/s10-shell"
++IDLE_LOCKED = 30
++
++def lock():
++    if not os.path.exists(PIN_FILE) or os.path.exists(LOCKED) or not os.access(SHELL, os.X_OK):
++        return
++    with open("/var/log/s10-shell.log", "a") as log:
++        subprocess.Popen([SHELL, "lock"], stdout=log, stderr=log, start_new_session=True)
++
++def shell_activity():
++    global activity_seen
++    try:
++        t = os.path.getmtime(ACTIVITY)
++    except OSError:
++        return False
++    if t > activity_seen:
++        activity_seen = t
++        return True
++    return False
++
+ def write_blank(value):
+     with open(BLANK, "w") as f:
+         f.write(value)
+@@ -220,6 +246,8 @@ next_wifi_check = clock() + 120               # let NetworkManager connect after
+ dimmed = None  # brightness to restore while dimmed
+ set_blank(False, cycle=False)
+ power_saving(False)
++lock()                                         # locked from boot (and after a service restart)
++activity_seen = 0.0
+ while True:
+     open_inputs(fds)  # pick up hot-plugged keyboards
+     # screen off: wake rarely (input still wakes select at once)
+@@ -242,6 +270,8 @@ while True:
+             elif etype in (EV_KEY, EV_REL, EV_ABS):
+                 activity = True
+     now = clock()
++    if shell_activity() and not blanked:
++        activity = True                        # a key press on the lock screen
+     if power and blanked:
+         activity = True                        # power button wakes like any key
+     if power and not blanked:                  # power button: screen off now
+@@ -250,6 +280,7 @@ while True:
+         blanked = True
+         next_log = now
+         next_sleep = now + 10
++        lock()
+     elif activity:
+         last = now
+         if blanked:
+@@ -259,12 +290,13 @@ while True:
+         if dimmed is not None:  # after waking: the panel takes the level once it is on
+             backlight(dimmed)
+             dimmed = None
+-    elif not blanked and now - last >= IDLE:
++    elif not blanked and now - last >= (IDLE_LOCKED if os.path.exists(LOCKED) else IDLE):
+         set_blank(True)
+         power_saving(True)
+         blanked = True
+         next_log = now
+         next_sleep = now + 10
++        lock()
+     elif not blanked and dimmed is None and now - last >= IDLE - DIM:
+         dimmed = backlight()
+         if dimmed is not None:
+diff --git a/device/downstream/s10-terminal/s10-lock b/device/downstream/s10-terminal/s10-lock
+new file mode 100644
+index 0000000000..171910fde6
+--- /dev/null
++++ b/device/downstream/s10-terminal/s10-lock
+@@ -0,0 +1,14 @@
++#!/bin/sh
++# Lock screen PIN for the S10 terminal (run with sudo):
++#   s10-lock set    choose a PIN (4-12 digits); stored as a salted SHA-512 hash, root only
++#   s10-lock off    no lock screen
++#   s10-lock now    lock right away
++#   s10-lock        show whether a PIN is set
++case "$1" in
++set) exec /usr/bin/s10-shell set-pin ;;
++off) rm -f /etc/s10-lock && echo "Lock screen off." ;;
++now) [ -e /etc/s10-lock ] || { echo "No PIN set: sudo s10-lock set"; exit 1; }
++     setsid /usr/bin/s10-shell lock >>/var/log/s10-shell.log 2>&1 & ;;
++"") [ -e /etc/s10-lock ] && echo "Lock screen on (PIN set)." || echo "Lock screen off (no PIN): sudo s10-lock set" ;;
++*)  echo "usage: s10-lock [set|off|now]"; exit 2 ;;
++esac
+diff --git a/device/downstream/s10-terminal/s10-osk b/device/downstream/s10-terminal/s10-osk
+index 45308ba61e..d64d3b0f2e 100644
+--- a/device/downstream/s10-terminal/s10-osk
++++ b/device/downstream/s10-terminal/s10-osk
+@@ -8,7 +8,7 @@
+ # Volume Down: short press shows/hides the keyboard, hold dims; hold Volume Up
+ # brightens. Night mode (warm colours, capped brightness) follows /etc/s10-night.
+ # Drawing goes through mmap: Samsung's decon driver ignores write() on fb0.
+-import datetime, fcntl, glob, mmap, os, select, struct, subprocess, threading, time
++import datetime, fcntl, glob, mmap, os, select, signal, struct, subprocess, threading, time
+ import numpy as np
+ from PIL import Image, ImageDraw, ImageFont
+ 
+@@ -22,6 +22,7 @@ SCANLINES = "/etc/s10-scanlines"                             # every Nth row dar
+ VIBRATOR = "/sys/class/timed_output/vibrator/enable"
+ HAPTICS = "/etc/s10-haptics"                # vibration per key in ms; 0 = off
+ BLANKED = "/run/s10-blanked"                # written by s10-idle-blank
++LOCKED = "/run/s10-locked"                  # exists while s10-shell shows the lock screen
+ TMUX = ["tmux", "-S", "/tmp/tmux-10000/default"]   # the phone user's tmux server
+ 
+ # Linux key codes (input-event-codes.h)
+@@ -468,6 +469,9 @@ class Visibility:
+ 
+     def on_button(self, now):
+         data = os.read(self.keys_fd, 24 * 16)
++        if os.path.exists(LOCKED):                 # lock screen up: no keyboard toggling or brightness
++            self.held.clear()
++            return
+         for i in range(0, len(data), 24):
+             _, _, etype, code, value = struct.unpack("qqHHi", data[i:i + 24])
+             if etype != 1 or code not in (KEY_VOLUMEDOWN, KEY_VOLUMEUP):
+@@ -700,6 +704,8 @@ def main():
+     display = Display()
+     vis = Visibility(kb, display)
+     touch = Touch(kb, vis, Gestures(vis))
++    # s10-shell sends SIGUSR1 after the lock screen: draw the keyboard again over its pixels
++    signal.signal(signal.SIGUSR1, lambda *_: vis.visible and not os.path.exists(LOCKED) and kb.draw())
+     # The touchscreen can come up late (or, rarely, not at all after a boot): wait for it
+     # instead of exiting, so a USB keyboard and the volume keys keep working meanwhile.
+     while True:
+diff --git a/device/downstream/s10-terminal/s10-shell.c b/device/downstream/s10-terminal/s10-shell.c
+new file mode 100644
+index 0000000000..994eb104f3
+--- /dev/null
++++ b/device/downstream/s10-terminal/s10-shell.c
+@@ -0,0 +1,654 @@
++// SPDX-License-Identifier: MIT
++/*
++ * s10-shell: touch shell for the S10 pocket terminal, drawn with LVGL on the framebuffer.
++ * Step 1: the lock screen. While locked it owns the whole screen and the touchscreen
++ * (EVIOCGRAB, so the on-screen keyboard and the terminal get nothing) and asks for a PIN.
++ *
++ *   s10-shell lock                 lock now (reads the PIN hash from /etc/s10-lock)
++ *   s10-shell lock --test-pin N    development: accept PIN N, give up after 90 s
++ *
++ * Amber phosphor look with the terminal's scanlines, S10 VT font (VT323) via LVGL's
++ * TTF renderer. Keys act on touch-down and buzz, like s10-osk.
++ */
++#define _GNU_SOURCE
++#include "lvgl/lvgl.h"
++#include <crypt.h>
++#include <dirent.h>
++#include <errno.h>
++#include <signal.h>
++#include <fcntl.h>
++#include <linux/fb.h>
++#include <linux/input.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <termios.h>
++#include <time.h>
++#include <unistd.h>
++
++#define FONT       "A:/usr/share/fonts/s10-vt/S10VT-Regular.ttf"
++#define TOUCH      "/dev/input/s10-touchscreen"
++#define FBDEV      "/dev/fb0"
++#define PIN_HASH   "/etc/s10-lock"
++#define VIBRATOR   "/sys/class/timed_output/vibrator/enable"
++#define SCANLINES  "/etc/s10-scanlines"
++#define BATTERY    "/sys/class/power_supply/battery"
++#define PIN_MAX    12
++#define BUF_LINES  256
++
++/* amber palette, as in s10-term / s10-osk */
++#define C_BG     lv_color_make(5, 2, 0)
++#define C_TEXT   lv_color_make(244, 178, 64)
++#define C_DIM    lv_color_make(128, 88, 26)
++#define C_KEY    lv_color_make(36, 24, 6)
++#define C_WARN   lv_color_make(245, 130, 90)
++
++static int scr_w, scr_h;
++
++/* ---- framebuffer output: copy rendered areas into the visible page, with scanlines ---- */
++static uint8_t *fb_mem;
++static long fb_stride, fb_page;           /* bytes per row; byte offset of the visible page */
++static int scan_period = 3;
++static int fb_fd = -1;
++static struct fb_var_screeninfo fb_var;
++
++static int fb_open(void)
++{
++	struct fb_var_screeninfo var;
++	struct fb_fix_screeninfo fix;
++	int fd = open(FBDEV, O_RDWR | O_CLOEXEC);
++	if (fd < 0) return -1;
++	if (ioctl(fd, FBIOGET_VSCREENINFO, &var) < 0 || ioctl(fd, FBIOGET_FSCREENINFO, &fix) < 0) return -1;
++	fb_var = var;
++	fb_fd = fd;
++	if (var.bits_per_pixel != 16) { errno = EINVAL; return -1; }
++	scr_w = var.xres;
++	scr_h = var.yres;
++	fb_stride = fix.line_length;
++	fb_page = (long)var.yoffset * fb_stride;
++	fb_mem = mmap(NULL, fix.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++	if (fb_mem == MAP_FAILED) return -1;
++	FILE *f = fopen(SCANLINES, "r");
++	if (f) { if (fscanf(f, "%d", &scan_period) != 1) scan_period = 3; fclose(f); }
++	return 0;
++}
++
++static int debug;
++static long dbg_ms(void)
++{
++	struct timespec ts;
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
++}
++static long dbg_down;                     /* time of the last touch-down, for latency logs */
++
++static void fb_flush(lv_display_t *disp, const lv_area_t *a, uint8_t *px)
++{
++	if (debug && dbg_down)
++		fprintf(stderr, "%ld flush %dx%d at %d,%d (+%ld ms after touch)%s\n", dbg_ms(),
++		        lv_area_get_width(a), lv_area_get_height(a), a->x1, a->y1, dbg_ms() - dbg_down,
++		        lv_display_flush_is_last(disp) ? " last" : "");
++	int w = lv_area_get_width(a);
++	const uint16_t *src = (const uint16_t *)px;
++	for (int y = a->y1; y <= a->y2; y++, src += w) {
++		uint16_t *dst = (uint16_t *)(fb_mem + fb_page + y * fb_stride) + a->x1;
++		if (scan_period >= 2 && y % scan_period == scan_period - 1)
++			for (int x = 0; x < w; x++) dst[x] = (src[x] >> 1) & 0x7BEF;   /* half bright */
++		else
++			memcpy(dst, src, w * 2);
++	}
++	/* command-mode panel: push the finished frame now instead of waiting for the
++	 * refresher's next round (up to ~33 ms) */
++	if (lv_display_flush_is_last(disp) && fb_fd >= 0)
++		ioctl(fb_fd, FBIOPAN_DISPLAY, &fb_var);
++	lv_display_flush_ready(disp);
++}
++
++/* ---- touchscreen: our own grabbed evdev reader ----
++ * This touchscreen (sec_touchscreen) sends no BTN_TOUCH: a contact starts and ends with
++ * ABS_MT_TRACKING_ID (>= 0 / -1), as s10-osk reads it. Only slot 0, the first finger.
++ * A tap shorter than one read period still counts: a touch-down is reported as pressed
++ * for one read even if the finger already lifted. */
++static int touch_fd = -1;
++static int abs_xmin, abs_xmax, abs_ymin, abs_ymax;
++static int touch_x, touch_y, touch_down, touch_latched, slot, primary = -1;
++
++static int touch_open(void)
++{
++	struct input_absinfo ax, ay;
++	touch_fd = open(TOUCH, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
++	if (touch_fd < 0) return -1;
++	if (ioctl(touch_fd, EVIOCGABS(ABS_MT_POSITION_X), &ax) < 0 ||
++	    ioctl(touch_fd, EVIOCGABS(ABS_MT_POSITION_Y), &ay) < 0) return -1;
++	abs_xmin = ax.minimum; abs_xmax = ax.maximum;
++	abs_ymin = ay.minimum; abs_ymax = ay.maximum;
++	if (abs_xmax <= abs_xmin) { abs_xmin = 0; abs_xmax = 4095; }
++	if (abs_ymax <= abs_ymin) { abs_ymin = 0; abs_ymax = 4095; }
++	/* exclusive: nothing else (s10-osk, the terminal) sees touches while locked */
++	if (ioctl(touch_fd, EVIOCGRAB, 1) < 0) return -1;
++	return 0;
++}
++
++static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
++{
++	(void)indev;
++	struct input_event ev;
++	static int calls;
++	static long last_report;
++	if (debug && ++calls && dbg_ms() - last_report > 2000) {
++		last_report = dbg_ms();
++		errno = 0;
++		ssize_t r = read(touch_fd, &ev, 0);
++		fprintf(stderr, "%ld touch reader alive: %d calls, probe read %zd (%s)\n",
++		        last_report, calls, r, strerror(errno));
++	}
++	while (read(touch_fd, &ev, sizeof ev) == sizeof ev) {
++		if (ev.type != EV_ABS) continue;
++		if (debug > 1) fprintf(stderr, "%ld ev abs 0x%x = %d (slot %d, primary %d)\n",
++		                       dbg_ms(), ev.code, ev.value, slot, primary);
++		if (ev.code == ABS_MT_SLOT) { slot = ev.value; continue; }
++		/* the driver numbers contacts in rotating slots: follow the slot of the first finger */
++		if (ev.code == ABS_MT_TRACKING_ID && ev.value >= 0 && primary < 0) primary = slot;
++		if (slot != primary) continue;
++		if (ev.code == ABS_MT_POSITION_X)
++			touch_x = (ev.value - abs_xmin) * (scr_w - 1) / (abs_xmax - abs_xmin);
++		else if (ev.code == ABS_MT_POSITION_Y)
++			touch_y = (ev.value - abs_ymin) * (scr_h - 1) / (abs_ymax - abs_ymin);
++		else if (ev.code == ABS_MT_TRACKING_ID) {
++			touch_down = ev.value >= 0;
++			if (touch_down) {
++				touch_latched = 1;
++				if (debug) {
++					long evms = ev.time.tv_sec * 1000L + ev.time.tv_usec / 1000;
++					struct timespec rt; clock_gettime(CLOCK_REALTIME, &rt);
++					dbg_down = dbg_ms();
++					fprintf(stderr, "%ld touch-down read %ld ms after the kernel event\n", dbg_down,
++					        rt.tv_sec * 1000L + rt.tv_nsec / 1000000L - evms);
++				}
++			} else {
++				primary = -1;                       /* first finger lifted */
++				if (debug) fprintf(stderr, "%ld touch-up at %d,%d\n", dbg_ms(), touch_x, touch_y);
++			}
++		}
++	}
++	data->point.x = touch_x;
++	data->point.y = touch_y;
++	data->state = (touch_down || touch_latched) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
++	touch_latched = 0;
++}
++
++static void buzz(void)
++{
++	int fd = open(VIBRATOR, O_WRONLY | O_CLOEXEC);   /* root only; silently skipped otherwise */
++	if (fd >= 0) { (void)!write(fd, "18", 2); close(fd); }
++}
++
++/* ---- PIN ---- */
++static char pin[PIN_MAX + 1];
++static const char *test_pin;          /* development only */
++static char hash[256];
++static int failures;
++static time_t wait_until;
++static int unlocked;
++
++static lv_obj_t *slots, *status_lbl, *clock_lbl, *date_lbl, *info_lbl;
++
++static void show_slots(void)
++{
++	/* one block per digit typed, then an empty slot: "█ █ █ _" */
++	char buf[PIN_MAX * 4 + 8] = "";
++	size_t n = strlen(pin);
++	for (size_t i = 0; i < n; i++) strcat(buf, i ? " \xe2\x96\x88" : "\xe2\x96\x88");
++	if (n < PIN_MAX) strcat(buf, n ? " _" : "_");
++	lv_label_set_text(slots, buf);
++}
++
++static void shake_cb(void *obj, int32_t v) { lv_obj_set_style_translate_x(obj, v, 0); }
++
++static void shake(void)
++{
++	lv_anim_t a;
++	lv_anim_init(&a);
++	lv_anim_set_var(&a, slots);
++	lv_anim_set_exec_cb(&a, shake_cb);
++	lv_anim_set_values(&a, -40, 40);
++	lv_anim_set_duration(&a, 60);
++	lv_anim_set_playback_duration(&a, 60);
++	lv_anim_set_repeat_count(&a, 3);
++	lv_anim_set_completed_cb(&a, NULL);
++	lv_anim_start(&a);
++}
++
++static int pin_ok(void)
++{
++	if (test_pin) return strcmp(pin, test_pin) == 0;
++	const char *h = crypt(pin, hash);
++	return h && strcmp(h, hash) == 0;
++}
++
++static void try_pin(void)
++{
++	if (time(NULL) < wait_until || !pin[0]) return;
++	if (pin_ok()) {
++		unlocked = 1;
++		return;
++	}
++	failures++;
++	int delay = failures < 3 ? 0 : (1 << (failures - 3));   /* 1, 2, 4 ... s after 3 tries */
++	if (delay > 300) delay = 300;
++	wait_until = time(NULL) + delay;
++	memset(pin, 0, sizeof pin);
++	show_slots();
++	shake();
++	lv_label_set_text_fmt(status_lbl, delay ? "WRONG PIN - WAIT %d S" : "WRONG PIN", delay);
++}
++
++#define ACTIVITY "/run/s10-shell-activity"
++
++static void press_key(const char *k)
++{
++	/* tell s10-idle-blank someone is typing (it cannot see grabbed touches) */
++	int a = open(ACTIVITY, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++	if (a >= 0) close(a);
++	buzz();
++	if (!strcmp(k, "DEL")) {
++		size_t n = strlen(pin);
++		if (n) pin[n - 1] = 0;
++	} else if (!strcmp(k, "OK")) {
++		try_pin();
++		return;
++	} else if (strlen(pin) < PIN_MAX) {
++		strcat(pin, k);
++	}
++	if (time(NULL) >= wait_until) lv_label_set_text(status_lbl, "");
++	show_slots();
++}
++
++static void key_event(lv_event_t *e)          /* on touch-down, like the keyboard */
++{
++	const char *k = lv_event_get_user_data(e);
++	if (!k) return;
++	if (debug) fprintf(stderr, "%ld key %s at %d,%d (+%ld ms after touch)\n", dbg_ms(), k,
++	                   touch_x, touch_y, dbg_ms() - dbg_down);
++	press_key(k);
++}
++
++/* ---- the session: keep the terminal, keyboard and USB keyboards away while locked ---- */
++#define LOCKED   "/run/s10-locked"
++#define TMUX_SOCK "/tmp/tmux-10000/default"
++#define MAX_KBD  16
++
++static int kbd_fd[MAX_KBD], n_kbd;
++static volatile sig_atomic_t stop_requested;
++
++static pid_t find_pid(const char *comm, const char *cmdline_has)
++{
++	DIR *d = opendir("/proc");
++	struct dirent *e;
++	pid_t found = 0;
++	if (!d) return 0;
++	while (!found && (e = readdir(d))) {
++		char path[64], buf[256];
++		pid_t pid = atoi(e->d_name);
++		if (pid <= 0) continue;
++		snprintf(path, sizeof path, "/proc/%d/%s", pid, comm ? "comm" : "cmdline");
++		FILE *f = fopen(path, "r");
++		if (!f) continue;
++		size_t n = fread(buf, 1, sizeof buf - 1, f);
++		fclose(f);
++		buf[n] = 0;
++		if (comm) { buf[strcspn(buf, "\n")] = 0; if (!strcmp(buf, comm)) found = pid; }
++		else if (strstr(buf, cmdline_has)) found = pid;   /* argv[0] only: cmdline is NUL-separated */
++	}
++	closedir(d);
++	return found;
++}
++
++/* Grab every keyboard-like device except the phone buttons (gpio_keys: s10-idle-blank needs
++ * Power to switch the screen), so no key press reaches the paused terminal. */
++static void grab_keyboards(void)
++{
++	for (int i = 0; i < 32 && n_kbd < MAX_KBD; i++) {
++		char path[32], name[64] = "";
++		unsigned long keys[KEY_MAX / (8 * sizeof(long)) + 1] = { 0 };
++		snprintf(path, sizeof path, "/dev/input/event%d", i);
++		int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
++		if (fd < 0) continue;
++		ioctl(fd, EVIOCGNAME(sizeof name), name);
++		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
++		int has_a = keys[KEY_A / (8 * sizeof(long))] & (1UL << (KEY_A % (8 * sizeof(long))));
++		if (!has_a || !strcmp(name, "gpio_keys") || ioctl(fd, EVIOCGRAB, 1) < 0) { close(fd); continue; }
++		kbd_fd[n_kbd++] = fd;
++		if (debug) fprintf(stderr, "grabbed keyboard %s (%s)\n", path, name);
++	}
++}
++
++/* digits, Backspace and Enter from a USB keyboard type the PIN too */
++static void read_keyboards(void)
++{
++	static const char *digit[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
++	for (int i = 0; i < n_kbd; i++) {
++		struct input_event ev;
++		while (read(kbd_fd[i], &ev, sizeof ev) == sizeof ev) {
++			if (ev.type != EV_KEY || ev.value != 1) continue;
++			int c = ev.code;
++			if (c >= KEY_1 && c <= KEY_9) press_key(digit[c - KEY_1 + 1]);
++			else if (c == KEY_0) press_key("0");
++			else if (c >= KEY_KP7 && c <= KEY_KP9) press_key(digit[c - KEY_KP7 + 7]);
++			else if (c >= KEY_KP4 && c <= KEY_KP6) press_key(digit[c - KEY_KP4 + 4]);
++			else if (c >= KEY_KP1 && c <= KEY_KP3) press_key(digit[c - KEY_KP1 + 1]);
++			else if (c == KEY_KP0) press_key("0");
++			else if (c == KEY_BACKSPACE) press_key("DEL");
++			else if (c == KEY_ENTER || c == KEY_KPENTER) press_key("OK");
++		}
++	}
++}
++
++static pid_t fbterm_pid;
++
++static void session_begin(void)
++{
++	int fd = open(LOCKED, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++	if (fd >= 0) { dprintf(fd, "%d\n", getpid()); close(fd); }
++	fbterm_pid = find_pid("fbterm", NULL);
++	if (fbterm_pid) kill(fbterm_pid, SIGSTOP);    /* the terminal must not draw over us */
++	grab_keyboards();
++}
++
++static void session_end(void)
++{
++	for (int i = 0; i < n_kbd; i++) { ioctl(kbd_fd[i], EVIOCGRAB, 0); close(kbd_fd[i]); }
++	n_kbd = 0;
++	unlink(LOCKED);
++	if (fbterm_pid) kill(fbterm_pid, SIGCONT);
++	/* repaint: tmux redraws every cell through fbterm, then the keyboard redraws itself */
++	if (fork() == 0) {
++		execlp("tmux", "tmux", "-S", TMUX_SOCK, "refresh-client", (char *)NULL);
++		_exit(127);
++	}
++	pid_t osk = find_pid(NULL, "/usr/bin/s10-osk");
++	if (osk) kill(osk, SIGUSR1);
++}
++
++static void on_stop(int sig) { (void)sig; stop_requested = 1; }
++
++/* already locked (another s10-shell holds the lock marker and is alive)? */
++static int already_locked(void)
++{
++	FILE *f = fopen(LOCKED, "r");
++	int pid = 0;
++	if (!f) return 0;
++	if (fscanf(f, "%d", &pid) != 1) pid = 0;
++	fclose(f);
++	return pid > 0 && pid != getpid() && kill(pid, 0) == 0;
++}
++
++/* ---- status line, clock ---- */
++static int read_int(const char *path, int dflt)
++{
++	FILE *f = fopen(path, "r");
++	int v = dflt;
++	if (f) { if (fscanf(f, "%d", &v) != 1) v = dflt; fclose(f); }
++	return v;
++}
++
++static void update_info(void)
++{
++	char status[32] = "", bars[32] = "";
++	FILE *f = fopen(BATTERY "/status", "r");
++	if (f) { if (!fgets(status, sizeof status, f)) status[0] = 0; fclose(f); }
++	int cap = read_int(BATTERY "/capacity", 0);
++	int charging = !strncmp(status, "Charging", 8) || !strncmp(status, "Full", 4);
++	/* Wi-Fi signal from "iw dev wlan0 link" (this driver has no /proc/net/wireless), as 0-4 bars */
++	int dbm = 0;
++	f = popen("iw dev wlan0 link 2>/dev/null", "r");
++	if (f) {
++		char line[256];
++		while (fgets(line, sizeof line, f))
++			if (strstr(line, "signal:")) sscanf(strstr(line, "signal:") + 7, "%d", &dbm);
++		pclose(f);
++	}
++	if (dbm >= 0) strcpy(bars, "NO NET");
++	else {
++		static const char *b[] = { "\xe2\x96\x82", "\xe2\x96\x84", "\xe2\x96\x86", "\xe2\x96\x88" };
++		int n = dbm >= -55 ? 4 : dbm >= -65 ? 3 : dbm >= -75 ? 2 : dbm >= -85 ? 1 : 0;
++		for (int i = 0; i < n; i++) strcat(bars, b[i]);
++		for (int i = n; i < 4; i++) strcat(bars, "_");
++	}
++	lv_label_set_text_fmt(info_lbl, "%s   %s%d%%", bars, charging ? "+" : "", cap);
++}
++
++static void tick(lv_timer_t *t)
++{
++	static int n;
++	(void)t;
++	time_t now = time(NULL);
++	struct tm tm;
++	char buf[64];
++	localtime_r(&now, &tm);
++	/* only when the minute changes: the 300 px clock is the biggest redraw on screen */
++	strftime(buf, sizeof buf, "%H:%M", &tm);
++	if (strcmp(buf, lv_label_get_text(clock_lbl))) {
++		lv_label_set_text(clock_lbl, buf);
++		strftime(buf, sizeof buf, "%A %d %B", &tm);
++		lv_label_set_text(date_lbl, buf);
++	}
++	if (n++ % 15 == 0) update_info();
++	if (wait_until && now >= wait_until && failures >= 3) {
++		wait_until = 0;
++		lv_label_set_text(status_lbl, "");
++	}
++}
++
++static lv_obj_t *label(lv_obj_t *parent, lv_font_t *font, lv_color_t color, lv_align_t align, int x, int y)
++{
++	lv_obj_t *l = lv_label_create(parent);
++	lv_obj_set_style_text_font(l, font, 0);
++	lv_obj_set_style_text_color(l, color, 0);
++	lv_obj_align(l, align, x, y);
++	lv_label_set_text(l, "");
++	return l;
++}
++
++static void build_lock_screen(void)
++{
++	lv_font_t *huge = lv_tiny_ttf_create_file(FONT, 300);
++	lv_font_t *big = lv_tiny_ttf_create_file(FONT, 100);
++	lv_font_t *mid = lv_tiny_ttf_create_file(FONT, 75);
++
++	lv_obj_t *scr = lv_screen_active();
++	lv_obj_set_style_bg_color(scr, C_BG, 0);
++	lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
++	lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
++
++	/* status line, like the terminal's: name left, Wi-Fi and battery right */
++	lv_obj_t *name = label(scr, mid, C_DIM, LV_ALIGN_TOP_LEFT, 60, 40);
++	lv_label_set_text(name, "S10");
++	info_lbl = label(scr, mid, C_TEXT, LV_ALIGN_TOP_RIGHT, -60, 40);
++	lv_obj_t *rule = lv_obj_create(scr);
++	lv_obj_set_size(rule, scr_w - 120, 3);
++	lv_obj_align(rule, LV_ALIGN_TOP_MID, 0, 140);
++	lv_obj_set_style_bg_color(rule, C_DIM, 0);
++	lv_obj_set_style_border_width(rule, 0, 0);
++	lv_obj_set_style_radius(rule, 0, 0);
++
++	clock_lbl = label(scr, huge, C_TEXT, LV_ALIGN_TOP_MID, 0, 260);
++	date_lbl = label(scr, mid, C_DIM, LV_ALIGN_TOP_MID, 0, 580);
++	lv_obj_t *locked = label(scr, mid, C_DIM, LV_ALIGN_TOP_MID, 0, 780);
++	lv_label_set_text(locked, "ENTER PIN");
++	slots = label(scr, big, C_TEXT, LV_ALIGN_TOP_MID, 0, 880);
++	status_lbl = label(scr, mid, C_WARN, LV_ALIGN_TOP_MID, 0, 1030);
++	show_slots();
++	tick(NULL);
++	lv_timer_create(tick, 1000, NULL);
++
++	/* 12 separate buttons, not one button matrix: a press then redraws only that key
++	 * (the matrix repainted all 12 keys, about 100 ms, on every press) */
++	static const char *keys[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK" };
++	const int gap = 36, left = 60, bottom = 80;
++	const int kw = (scr_w - 2 * left - 2 * gap) / 3, kh = (1640 - 3 * gap) / 4;
++	const int top = scr_h - bottom - (4 * kh + 3 * gap);
++	static lv_style_t key, pressed;
++	lv_style_init(&key);
++	lv_style_set_bg_color(&key, C_KEY);
++	lv_style_set_bg_opa(&key, LV_OPA_COVER);
++	lv_style_set_border_color(&key, C_DIM);
++	lv_style_set_border_width(&key, 3);
++	lv_style_set_radius(&key, 0);
++	lv_style_set_shadow_width(&key, 0);
++	lv_style_set_text_font(&key, big);
++	lv_style_set_text_color(&key, C_TEXT);
++	lv_style_init(&pressed);
++	lv_style_set_bg_color(&pressed, C_TEXT);
++	lv_style_set_text_color(&pressed, C_BG);
++	for (int i = 0; i < 12; i++) {
++		lv_obj_t *b = lv_button_create(scr);
++		lv_obj_remove_style_all(b);
++		lv_obj_add_style(b, &key, 0);
++		lv_obj_add_style(b, &pressed, LV_STATE_PRESSED);
++		lv_obj_set_size(b, kw, kh);
++		lv_obj_set_pos(b, left + (i % 3) * (kw + gap), top + (i / 3) * (kh + gap));
++		lv_obj_t *t = lv_label_create(b);
++		lv_label_set_text(t, keys[i]);
++		lv_obj_center(t);
++		lv_obj_add_event_cb(b, key_event, LV_EVENT_PRESSED, (void *)keys[i]);
++	}
++}
++
++static int read_hash(void)
++{
++	FILE *f = fopen(PIN_HASH, "r");
++	if (!f) return -1;
++	int ok = fgets(hash, sizeof hash, f) != NULL;
++	fclose(f);
++	hash[strcspn(hash, "\r\n")] = 0;
++	return ok && hash[0] == '$' ? 0 : -1;
++}
++
++static void render_ev(lv_event_t *e)      /* debug: how long each frame takes to render */
++{
++	static long start;
++	if (lv_event_get_code(e) == LV_EVENT_RENDER_START) start = dbg_ms();
++	else if (dbg_down) fprintf(stderr, "%ld frame rendered in %ld ms (+%ld ms after touch)\n",
++	                           dbg_ms(), dbg_ms() - start, dbg_ms() - dbg_down);
++}
++
++static uint32_t tick_ms(void)
++{
++	struct timespec ts;
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return (uint32_t)(ts.tv_sec * 1000U + ts.tv_nsec / 1000000U);
++}
++
++static long now_ms(void)
++{
++	struct timespec ts;
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
++}
++
++/* s10-shell set-pin: ask twice (no echo), store a salted SHA-512 crypt hash, root only */
++static int read_secret(const char *prompt, char *out, size_t len)
++{
++	struct termios old, quiet;
++	int tty = isatty(0);
++	fputs(prompt, stderr);
++	if (tty) { tcgetattr(0, &old); quiet = old; quiet.c_lflag &= ~ECHO; tcsetattr(0, TCSANOW, &quiet); }
++	int ok = fgets(out, len, stdin) != NULL;
++	if (tty) { tcsetattr(0, TCSANOW, &old); fputc('\n', stderr); }
++	out[strcspn(out, "\r\n")] = 0;
++	return ok;
++}
++
++static int set_pin(void)
++{
++	char a[64], b[64], salt[32] = "$6$";
++	static const char set[] = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
++	if (!read_secret("New PIN (4-12 digits): ", a, sizeof a) || !read_secret("Again: ", b, sizeof b)) return 1;
++	size_t n = strlen(a);
++	if (strcmp(a, b)) { fprintf(stderr, "The PINs differ; nothing changed.\n"); return 1; }
++	if (n < 4 || n > PIN_MAX || strspn(a, "0123456789") != n) {
++		fprintf(stderr, "Use 4 to %d digits; nothing changed.\n", PIN_MAX);
++		return 1;
++	}
++	unsigned char r[16];
++	FILE *u = fopen("/dev/urandom", "r");
++	if (!u || fread(r, 1, sizeof r, u) != sizeof r) { fprintf(stderr, "no randomness\n"); return 1; }
++	fclose(u);
++	for (int i = 0; i < 16; i++) salt[3 + i] = set[r[i] % 64];
++	salt[19] = '$'; salt[20] = 0;
++	const char *h = crypt(a, salt);
++	memset(a, 0, sizeof a); memset(b, 0, sizeof b);
++	if (!h || strncmp(h, "$6$", 3)) { fprintf(stderr, "crypt failed\n"); return 1; }
++	int fd = open(PIN_HASH ".new", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
++	if (fd < 0) { perror(PIN_HASH); return 1; }
++	dprintf(fd, "%s\n", h);
++	close(fd);
++	if (rename(PIN_HASH ".new", PIN_HASH) < 0) { perror(PIN_HASH); return 1; }
++	fprintf(stderr, "PIN set. The phone locks when the screen goes off.\n");
++	return 0;
++}
++
++int main(int argc, char **argv)
++{
++	if (argc == 2 && !strcmp(argv[1], "set-pin")) return set_pin();
++	if (argc < 2 || strcmp(argv[1], "lock")) {
++		fprintf(stderr, "usage: s10-shell lock [--test-pin N] | s10-shell set-pin\n");
++		return 2;
++	}
++	if (argc == 4 && !strcmp(argv[2], "--test-pin")) test_pin = argv[3];
++	debug = getenv("S10_SHELL_DEBUG") ? atoi(getenv("S10_SHELL_DEBUG")) : 0;
++	if (!test_pin && read_hash() < 0) {
++		fprintf(stderr, "s10-shell: no PIN set (%s); not locking\n", PIN_HASH);
++		return 1;
++	}
++	if (already_locked()) return 0;
++	signal(SIGTERM, on_stop);
++	signal(SIGINT, on_stop);
++	signal(SIGHUP, on_stop);
++	signal(SIGCHLD, SIG_IGN);                 /* the tmux refresh child needs no waiting */
++	if (fb_open() < 0) {
++		fprintf(stderr, "s10-shell: %s: %s\n", FBDEV, strerror(errno));
++		return 1;
++	}
++	if (touch_open() < 0) {
++		fprintf(stderr, "s10-shell: touchscreen %s: %s\n", TOUCH, strerror(errno));
++		return 1;
++	}
++
++	lv_init();
++	lv_tick_set_cb(tick_ms);                  /* LVGL's clock: timers, touch reading, animations */
++	lv_display_t *disp = lv_display_create(scr_w, scr_h);
++	lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
++	static uint8_t *buf;
++	size_t bufsize = (size_t)scr_w * BUF_LINES * 2;
++	buf = malloc(bufsize);
++	lv_display_set_buffers(disp, buf, NULL, bufsize, LV_DISPLAY_RENDER_MODE_PARTIAL);
++	lv_display_set_flush_cb(disp, fb_flush);
++	if (debug) {
++		lv_display_add_event_cb(disp, render_ev, LV_EVENT_RENDER_START, NULL);
++		lv_display_add_event_cb(disp, render_ev, LV_EVENT_RENDER_READY, NULL);
++	}
++
++	lv_indev_t *indev = lv_indev_create();
++	lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
++	lv_indev_set_read_cb(indev, touch_read);
++
++	session_begin();
++	build_lock_screen();
++
++	long start = now_ms();
++	while (!unlocked && !stop_requested) {
++		uint32_t idle = lv_timer_handler();
++		read_keyboards();
++		if (test_pin && now_ms() - start > 90000) break;   /* development safety exit */
++		usleep((idle > 5 ? 5 : idle) * 1000);               /* poll touch every 5 ms */
++	}
++	ioctl(touch_fd, EVIOCGRAB, 0);
++	close(touch_fd);
++	memset(pin, 0, sizeof pin);
++	session_end();
++	return unlocked ? 0 : 3;
++}
+diff --git a/device/downstream/s10-terminal/s10-shell.mk b/device/downstream/s10-terminal/s10-shell.mk
+new file mode 100644
+index 0000000000..ab3b6b503b
+--- /dev/null
++++ b/device/downstream/s10-terminal/s10-shell.mk
+@@ -0,0 +1,17 @@
++# Build s10-shell with the vendored LVGL source in ./lvgl (LVGL 9.2.2, MIT).
++CC      ?= gcc
++CFLAGS  ?= -O2
++CFLAGS  += -I. -Ilvgl -DLV_CONF_INCLUDE_SIMPLE -Wall -Wno-unused-parameter
++LVGL_SRC := $(shell find lvgl/src -name '*.c')
++LVGL_OBJ := $(LVGL_SRC:%.c=build/%.o)
++
++s10-shell: build/s10-shell.o $(LVGL_OBJ)
++	$(CC) -o $@ $^ -lm
++
++build/%.o: %.c lv_conf.h
++	@mkdir -p $(dir $@)
++	$(CC) $(CFLAGS) -c -o $@ $<
++
++clean:
++	rm -rf build s10-shell
++.PHONY: clean
+-- 
+2.53.0
+

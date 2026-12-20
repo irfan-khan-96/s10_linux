@@ -1,7 +1,7 @@
 From 9ef9872eb2993d38de5708571a3ac08316e9faff Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 2 Nov 2026 01:07:02 +0100
-Subject: [PATCH 33/53] fbterm: rebuild fill colours when palette entries
+Subject: [PATCH 33/57] fbterm: rebuild fill colours when palette entries
  change
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

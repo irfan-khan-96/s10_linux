@@ -1,7 +1,7 @@
 From afef44530e477cc773d8f6cb4c7616e98ca51b93 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 7 Nov 2026 00:34:26 +0100
-Subject: [PATCH 45/53] s10-terminal: s10-osk and s10-idle-blank as supervised
+Subject: [PATCH 45/57] s10-terminal: s10-osk and s10-idle-blank as supervised
  OpenRC services; s10-update (safe upgrade with checks)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

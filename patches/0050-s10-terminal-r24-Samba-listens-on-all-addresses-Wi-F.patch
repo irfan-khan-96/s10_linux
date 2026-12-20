@@ -1,7 +1,7 @@
 From cb6e7c2492355297f29e81a56b7e3be9ebca684f Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 7 Nov 2026 18:39:40 +0100
-Subject: [PATCH 50/53] s10-terminal r24: Samba listens on all addresses (Wi-Fi
+Subject: [PATCH 50/57] s10-terminal r24: Samba listens on all addresses (Wi-Fi
  can come up after it), access still limited to the home network
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

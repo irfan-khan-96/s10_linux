@@ -1,7 +1,7 @@
 From 3eb20225fcdcbd77fc81772e886b0bfb171e8c4c Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 7 Nov 2026 13:04:19 +0100
-Subject: [PATCH 48/53] s10-terminal r22: deep sleep with the screen off
+Subject: [PATCH 48/57] s10-terminal r22: deep sleep with the screen off
  (Wi-Fi, buttons and a 15-min clock wake it), s10-awake, Samba share and
  everyday tools packaged
 
