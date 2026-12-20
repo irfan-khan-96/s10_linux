@@ -298,10 +298,13 @@ static void tick(lv_timer_t *t)
 	struct tm tm;
 	char buf[64];
 	localtime_r(&now, &tm);
+	/* only when the minute changes: the 300 px clock is the biggest redraw on screen */
 	strftime(buf, sizeof buf, "%H:%M", &tm);
-	lv_label_set_text(clock_lbl, buf);
-	strftime(buf, sizeof buf, "%A %d %B", &tm);
-	lv_label_set_text(date_lbl, buf);
+	if (strcmp(buf, lv_label_get_text(clock_lbl))) {
+		lv_label_set_text(clock_lbl, buf);
+		strftime(buf, sizeof buf, "%A %d %B", &tm);
+		lv_label_set_text(date_lbl, buf);
+	}
 	if (n++ % 15 == 0) update_info();
 	if (wait_until && now >= wait_until && failures >= 3) {
 		wait_until = 0;
