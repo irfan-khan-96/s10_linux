@@ -1,0 +1,17 @@
+#!/bin/sh
+# Notes sync, phone side (called over SSH by the PC's tools/notes-sync.ps1, or by hand):
+# make ~/notes a git repository the first time, then commit whatever changed there.
+# The PC pushes its own changes back; receive.denyCurrentBranch=updateInstead lets that
+# update the files here directly (the tree is clean, since this ran first).
+set -e
+cd "$HOME/notes" 2>/dev/null || { mkdir -p "$HOME/notes" && cd "$HOME/notes"; }
+if [ ! -d .git ]; then
+	git init -q -b main
+	git config user.name "S10 phone"
+	git config user.email "farmer@s10"
+	git config receive.denyCurrentBranch updateInstead
+	printf '%s\n' '.*.swp' '*~' > .gitignore
+fi
+git add -A
+git diff --cached --quiet || git commit -q -m "phone $(date '+%Y-%m-%d %H:%M')"
+git log -1 --format='phone at %h %cd' --date=format:'%Y-%m-%d %H:%M'

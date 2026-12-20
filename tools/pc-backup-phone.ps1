@@ -23,3 +23,5 @@ if ($LASTEXITCODE -ne 0 -or $entries -eq 0) {
 }
 Log "ok $name ($entries entries, $([math]::Round((Get-Item $file).Length / 1MB, 1)) MB)"
 Get-ChildItem $Dest -Filter 's10-home-*.tar.gz' | Sort-Object Name -Descending | Select-Object -Skip $Keep | Remove-Item
+# then keep the notes in sync with C:\Users\irfan\Notes (git over the same SSH login)
+& (Join-Path $PSScriptRoot "notes-sync.ps1") | Out-Null
