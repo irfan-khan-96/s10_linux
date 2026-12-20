@@ -1,0 +1,19 @@
+# S10 theme "amber": monochrome amber phosphor, VT323 pixel font, scanlines.
+# Read by s10-term (shell), s10-osk and s10-splash (key=value). Palette: 16 entries
+# "index;r;g;b", 7 = text, 8 = dim, 12 = highlight, 15 = bright, 0 = background.
+NAME='Amber'
+PALETTE='0;5;2;0 1;235;110;60 2;214;190;96 3;235;188;80 4;180;126;52 5;222;132;92 6;226;180;118 7;244;178;64 8;128;88;26 9;245;130;90 10;232;208;120 11;242;204;110 12;245;195;100 13;240;160;116 14;240;204;150 15;250;220;160'
+FONT_NAMES='S10 VT,JetBrains Mono'
+FONT_SIZE=75
+SCANLINES=3
+KB_FONT='/usr/share/fonts/s10-vt/S10VT-Regular.ttf'
+KB_SIZES='75 50 50 100'
+KB_CRISP=1
+KB_BG='5,2,0'
+KB_TEXT='244,178,64'
+KB_DIM='128,88,26'
+KB_HINT='156,108,36'
+KB_KEY='34,22,6'
+KB_SPECIAL='24,15,4'
+KB_ACCENT='244,178,64'
+KB_ACTIVE='92,62,16'

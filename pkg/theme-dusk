@@ -1,0 +1,19 @@
+# S10 theme "dusk": warm modern dark (in the spirit of Gruvbox Material), JetBrains Mono,
+# no scanlines. Soft warm-grey background instead of pure black, gentle multi-colour text,
+# still low in blue. Same keys as theme-amber (7 text, 8 dim, 12 highlight, 15 bright).
+NAME='Dusk'
+PALETTE='0;29;27;24 1;234;105;98 2;169;182;101 3;216;166;87 4;125;174;163 5;211;134;155 6;137;180;130 7;212;190;152 8;124;111;100 9;240;125;115 10;184;196;116 11;231;184;104 12;231;184;104 13;222;150;170 14;152;196;146 15;235;219;178'
+FONT_NAMES='JetBrains Mono'
+FONT_SIZE=50
+SCANLINES=0
+KB_FONT='/usr/share/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf'
+KB_SIZES='58 40 36 80'
+KB_CRISP=0
+KB_BG='29,27,24'
+KB_TEXT='212,190,152'
+KB_DIM='124,111,100'
+KB_HINT='150,136,120'
+KB_KEY='50,47,42'
+KB_SPECIAL='40,37,33'
+KB_ACCENT='231,184,104'
+KB_ACTIVE='86,74,58'
