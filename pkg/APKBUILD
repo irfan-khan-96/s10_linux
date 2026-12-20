@@ -2,7 +2,7 @@
 # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
 pkgname=s10-terminal
 pkgver=1
-pkgrel=30
+pkgrel=31
 pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
 url="https://postmarketos.org"
 arch="aarch64"
@@ -32,16 +32,8 @@ depends="
 	wordgrinder
 	"
 install="$pkgname.post-install $pkgname.post-upgrade"
-makedepends="linux-headers"
 options="!check"
-_lvglver=9.2.2
-builddir="$srcdir"
 source="
-	lvgl-$_lvglver.tar.gz::https://github.com/lvgl/lvgl/archive/refs/tags/v$_lvglver.tar.gz
-	s10-shell.c
-	lv_conf.h
-	s10-shell.mk
-	s10-lock
 	s10-osk
 	s10-menu
 	s10-status
@@ -75,15 +67,7 @@ source="
 	OFL-VT323.txt
 	"
 
-build() {
-	# the lock screen / touch shell: LVGL (MIT) built in, framebuffer + evdev
-	ln -sfn "$srcdir"/lvgl-$_lvglver "$srcdir"/lvgl
-	make -C "$srcdir" -f s10-shell.mk -j"${JOBS:-4}"
-}
-
 package() {
-	install -Dm755 "$srcdir"/s10-shell "$pkgdir"/usr/bin/s10-shell
-	install -Dm755 "$srcdir"/s10-lock "$pkgdir"/usr/bin/s10-lock
 	for f in s10-osk s10-menu s10-update s10-awake s10-write s10-status s10-splash s10-idle-blank s10-touch-absfix s10-osk-start s10-term; do
 		install -Dm755 "$srcdir/$f" "$pkgdir/usr/bin/$f"
 	done
@@ -113,12 +97,7 @@ package() {
 }
 
 sha512sums="
-684571dcb279a60d6f36b86bd4e79e9f58d017708cd370eab8d832dc999f7502e37b8fdf9ba8432f7984dd220cdc8dae18fa22dd3fd59dea397f39c3d45f6834  lvgl-9.2.2.tar.gz
-d24cf9115dbc4a2f0f007d7a3bc61c68d2181437608e6de82498d7c1ba78e821e01f7d633e9193ade4a9194898f0b089d2dafe5dd08487bafeb485fcf7e13668  s10-shell.c
-ad578929b209c674b610e4e3b71d3cfb6f23a9ce45e6d2b2e3f51d6ca8799de72d7e8c757c29ce60292df632b8012d4c5aed04b0d5d78698d63ab9897e3ecdb8  lv_conf.h
-59380ca92d276a42471c6ff0e6cca1480787cf1e715f9b162cece8d3cd4d7db4802c89f7f198a7221ff84eb30ee3260e58a4724487922a49bfcf854b52301612  s10-shell.mk
-cce79e22f17b8dae54ec58fcc934d055e382c3178860cdce6ba8a36adb1daf1e5c28534c2ece5465a222b9686eb251ad2550a20bef79abc54d715657278c8a28  s10-lock
-4f28b6db0649d95a50b41d03ae495c47360844e61f6e39c675176f69e491fd140a667b3b6f9e71f296ff33520b5e1af65c4d1c3437e1a3e1ccbded65b5c97c5a  s10-osk
+8dd79cccaa1ba2f89fed035b504267a7a135717aafdb140d398b6e5ff9f862cad4394baf35b3e6a91b7265bbf69c8ef3bfadd5b91ec921adc4a83866fabf0d19  s10-osk
 66ec4d36d9592d37849335038ed8703e9a55bc35e9a16a23f6b2e818218fbaac8e870e0e241b13000db4da7f03f1d716df78cb6cb9f96b2495d938934c6c388c  s10-menu
 39bf55c1e453af330e2b67387113c32257da794aa9208ef2d8dcb5311a1c7dfc086387ad67bdb3d1076a9613abedf53450e515fbf1c6f6ed8e6da61b69fbd7b6  s10-status
 603b0ba74e8e825ef9ec4eb3c8c28e0286dad98c0a9c278e9ea9dd8177a4cde6ba1fc3b5463e4cb8980685acfb112dcf4443d9c1dda54cf74aa62d54cf109b0d  s10-splash
@@ -129,7 +108,7 @@ d8152bc08c65c19b05f917b7c967555df849b352fc45f8262ffff91f5ce72ca4225a8f1d07a283d4
 d135dab9c73bf9afabd99391496fcad72b93123b785fe4f4f302dbb0c8016278f81c60549d084db5331c89444d509dc8ff6d31af4c7e8d97fbe9284f0735bfb5  s10-awake
 5d6bf6cebc10d7e3abc8333b4733cdd3b2bef2d5d8acc88e48f9017e3fa306eb6b0cc60da4a9f0de75954233df4385068e653cf6123fdd6ad795557ba27dde12  s10-write
 1dccf16f477ffdc98beca2e72a4e4441ef00e263af6d11729eb48ace2d76dd474cc8b7256181f01bfb2f897038fceb2e873729883944bd301efb554861c11342  write.lua
-a2b32dbeb5e65c3c5200c529bcb70796d266bfeef541ca6cef27b13db5fbbb0dab103a9a5da4967071881a64242248dde0af4b5cadb12de6be66bbb510f24fb5  s10-idle-blank
+a1e5e8672e338e955fef3094db27e550ceb68f3c5656df9ad390e90101789a14276b28e312c8c38df48891ca49c31834b5808f1b2a8b3f1166d5364a0f69f2d0  s10-idle-blank
 f5b670528587d518a367b66ae15fd9b5583b7ad666e03051523cf56a1b007469fc5fad535f4d22b12106042e93352b07594ec6dbc4da50766b3757d6e103f12b  s10-touch-absfix
 0f06787cbb28a1e53659f3fd410c219d380e17ce771dbf52810bb4a2f246cabd0fde6fba34497bc33b87b21d81d8e368a668013741dced17c84c8b20340714ca  s10-osk-start
 36d095a1c678b8107859007b4c34c45ffea2e07a06e6fbaed3616736f13e0e556fffecf69bce551f39fbea00073ea6a4687ea5726c7f61946918ac1849e87896  s10-term

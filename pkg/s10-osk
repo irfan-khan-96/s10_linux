@@ -8,7 +8,7 @@
 # Volume Down: short press shows/hides the keyboard, hold dims; hold Volume Up
 # brightens. Night mode (warm colours, capped brightness) follows /etc/s10-night.
 # Drawing goes through mmap: Samsung's decon driver ignores write() on fb0.
-import datetime, fcntl, glob, mmap, os, select, signal, struct, subprocess, threading, time
+import datetime, fcntl, glob, mmap, os, select, struct, subprocess, threading, time
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -22,7 +22,6 @@ SCANLINES = "/etc/s10-scanlines"                             # every Nth row dar
 VIBRATOR = "/sys/class/timed_output/vibrator/enable"
 HAPTICS = "/etc/s10-haptics"                # vibration per key in ms; 0 = off
 BLANKED = "/run/s10-blanked"                # written by s10-idle-blank
-LOCKED = "/run/s10-locked"                  # exists while s10-shell shows the lock screen
 TMUX = ["tmux", "-S", "/tmp/tmux-10000/default"]   # the phone user's tmux server
 
 # Linux key codes (input-event-codes.h)
@@ -469,9 +468,6 @@ class Visibility:
 
     def on_button(self, now):
         data = os.read(self.keys_fd, 24 * 16)
-        if os.path.exists(LOCKED):                 # lock screen up: no keyboard toggling or brightness
-            self.held.clear()
-            return
         for i in range(0, len(data), 24):
             _, _, etype, code, value = struct.unpack("qqHHi", data[i:i + 24])
             if etype != 1 or code not in (KEY_VOLUMEDOWN, KEY_VOLUMEUP):
@@ -704,8 +700,6 @@ def main():
     display = Display()
     vis = Visibility(kb, display)
     touch = Touch(kb, vis, Gestures(vis))
-    # s10-shell sends SIGUSR1 after the lock screen: draw the keyboard again over its pixels
-    signal.signal(signal.SIGUSR1, lambda *_: vis.visible and not os.path.exists(LOCKED) and kb.draw())
     # The touchscreen can come up late (or, rarely, not at all after a boot): wait for it
     # instead of exiting, so a USB keyboard and the volume keys keep working meanwhile.
     while True:

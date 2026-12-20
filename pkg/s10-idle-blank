@@ -107,32 +107,6 @@ def power_saving(on):
 
 STATE = "/run/s10-blanked"  # "1" while off, "0" just after waking (read by s10-osk)
 
-# Lock screen (s10-shell): started when the screen goes off and at boot, if a PIN is set
-# (sudo s10-lock set). It grabs the touchscreen, so its key presses reach us as the mtime
-# of ACTIVITY; while locked the screen goes off after IDLE_LOCKED seconds without one.
-PIN_FILE = "/etc/s10-lock"
-LOCKED = "/run/s10-locked"
-ACTIVITY = "/run/s10-shell-activity"
-SHELL = "/usr/bin/s10-shell"
-IDLE_LOCKED = 30
-
-def lock():
-    if not os.path.exists(PIN_FILE) or os.path.exists(LOCKED) or not os.access(SHELL, os.X_OK):
-        return
-    with open("/var/log/s10-shell.log", "a") as log:
-        subprocess.Popen([SHELL, "lock"], stdout=log, stderr=log, start_new_session=True)
-
-def shell_activity():
-    global activity_seen
-    try:
-        t = os.path.getmtime(ACTIVITY)
-    except OSError:
-        return False
-    if t > activity_seen:
-        activity_seen = t
-        return True
-    return False
-
 def write_blank(value):
     with open(BLANK, "w") as f:
         f.write(value)
@@ -246,8 +220,6 @@ next_wifi_check = clock() + 120               # let NetworkManager connect after
 dimmed = None  # brightness to restore while dimmed
 set_blank(False, cycle=False)
 power_saving(False)
-lock()                                         # locked from boot (and after a service restart)
-activity_seen = 0.0
 while True:
     open_inputs(fds)  # pick up hot-plugged keyboards
     # screen off: wake rarely (input still wakes select at once)
@@ -270,8 +242,6 @@ while True:
             elif etype in (EV_KEY, EV_REL, EV_ABS):
                 activity = True
     now = clock()
-    if shell_activity() and not blanked:
-        activity = True                        # a key press on the lock screen
     if power and blanked:
         activity = True                        # power button wakes like any key
     if power and not blanked:                  # power button: screen off now
@@ -280,7 +250,6 @@ while True:
         blanked = True
         next_log = now
         next_sleep = now + 10
-        lock()
     elif activity:
         last = now
         if blanked:
@@ -290,13 +259,12 @@ while True:
         if dimmed is not None:  # after waking: the panel takes the level once it is on
             backlight(dimmed)
             dimmed = None
-    elif not blanked and now - last >= (IDLE_LOCKED if os.path.exists(LOCKED) else IDLE):
+    elif not blanked and now - last >= IDLE:
         set_blank(True)
         power_saving(True)
         blanked = True
         next_log = now
         next_sleep = now + 10
-        lock()
     elif not blanked and dimmed is None and now - last >= IDLE - DIM:
         dimmed = backlight()
         if dimmed is not None:
