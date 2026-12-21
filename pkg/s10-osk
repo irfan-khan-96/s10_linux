@@ -375,7 +375,7 @@ class Display:
     BACKLIGHT = "/sys/class/backlight/panel/brightness"
     NIGHT = "/sys/class/mdnie/mdnie/night_mode"
     SAVED = "/var/lib/s10-terminal/brightness"
-    CONF = "/etc/s10-night"                  # "22 7" = night from 22:00 to 07:00; "off" disables
+    CONF = "/etc/s10-night"                  # "sun" (default), "sun LAT LON", "22 7" or "off"
     # platform brightness; the panel maps it to nits very unevenly (1600 = 4 nits,
     # 12800 = 183 nits), so the steps are spread over the visible range. Above 25500
     # is high-brightness mode, left out (heat, burn-in).
@@ -419,17 +419,49 @@ class Display:
         bar = "█" * (new + 1) + "░" * (len(self.LEVELS) - new - 1)
         tmux("display-message", "-d", "1200", f"Brightness {bar}" + ("  (night)" if self.night else ""))
 
+    # /etc/s10-night: "sun" (default; from sunset to sunrise at SUN_PLACE), "sun LAT LON"
+    # (your own place, decimal degrees, east and north positive), "22 7" (fixed hours) or "off"
+    SUN_PLACE = (51.0, 10.0)                 # middle of Germany (time zone Europe/Berlin)
+
+    @staticmethod
+    def sun_times(day, lat, lon):
+        """Local sunrise and sunset for a date (the standard sunrise equation, about a minute
+        accurate). None, None in polar day or night."""
+        import math
+        rad, deg = math.radians, math.degrees
+        j_noon = day.toordinal() + 1721424.5 + 0.5           # Julian day at 12:00 UTC
+        n = round(j_noon - 2451545.0 + 0.0008)
+        j_star = n - lon / 360
+        m = (357.5291 + 0.98560028 * j_star) % 360
+        c = 1.9148 * math.sin(rad(m)) + 0.02 * math.sin(rad(2 * m)) + 0.0003 * math.sin(rad(3 * m))
+        lam = (m + c + 180 + 102.9372) % 360
+        transit = 2451545.0 + j_star + 0.0053 * math.sin(rad(m)) - 0.0069 * math.sin(rad(2 * lam))
+        decl = math.asin(math.sin(rad(lam)) * math.sin(rad(23.4397)))
+        cos_w = (math.sin(rad(-0.833)) - math.sin(rad(lat)) * math.sin(decl)) / (math.cos(rad(lat)) * math.cos(decl))
+        if not -1 <= cos_w <= 1:
+            return None, None
+        w = deg(math.acos(cos_w)) / 360
+        local = lambda j: datetime.datetime.fromtimestamp((j - 2440587.5) * 86400)
+        return local(transit - w), local(transit + w)
+
     def check_night(self):
         try:
             with open(self.CONF) as f:
                 conf = f.read().split()
         except OSError:
-            conf = ["22", "7"]
+            conf = ["sun"]
+        now = datetime.datetime.now()
         if conf[:1] == ["off"]:
             night = False
+        elif conf[:1] == ["sun"] or not conf:
+            lat, lon = (float(conf[1]), float(conf[2])) if len(conf) >= 3 else self.SUN_PLACE
+            if getattr(self, "sun_day", None) != now.date():
+                self.sun_day = now.date()
+                self.sunrise, self.sunset = self.sun_times(now.date(), lat, lon)
+            night = self.sunrise is not None and not (self.sunrise <= now < self.sunset)
         else:
             start, end = int(conf[0]), int(conf[1])
-            hour = datetime.datetime.now().hour
+            hour = now.hour
             night = (start <= hour or hour < end) if start > end else (start <= hour < end)
         if night != self.night:
             self.night = night

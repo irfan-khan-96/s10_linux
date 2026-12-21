@@ -2,7 +2,7 @@
 # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
 pkgname=s10-terminal
 pkgver=1
-pkgrel=36
+pkgrel=37
 pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
 url="https://postmarketos.org"
 arch="aarch64"
@@ -121,7 +121,7 @@ package() {
 }
 
 sha512sums="
-c5f1f51430dda041a9ab3bffd35e86ed40388117a87ecedd9309054d04d3fce3cf5514aecfc17e26e897bbc9957883501e4e364782c062caf3b9b38283ad42d6  s10-osk
+22bd232a1c5bc9967069d4932db271ea9761a760c456d092aa930cc878d055834d4aa1ebc91485daa48d0a01f0e7126c3640e799915333004760389c93ebadf9  s10-osk
 51ff5807bec59015b19710b53c0f7ce34c5395e93673a3a237061fb4d8b51bef2574a4ff0dcb62ca23c94912b6149519755cd861315bf48638d1825edb8f858e  s10-menu
 39bf55c1e453af330e2b67387113c32257da794aa9208ef2d8dcb5311a1c7dfc086387ad67bdb3d1076a9613abedf53450e515fbf1c6f6ed8e6da61b69fbd7b6  s10-status
 57e59e50692fbd568fa8cf7bbff84185c684fec29e51a4619384bad6b74793e895bead36df3269ec67a7dae5c2d559dcd78552e29ea0e918170bfe1ff8de934d  s10-splash
