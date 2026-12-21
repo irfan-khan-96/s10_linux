@@ -1,7 +1,7 @@
 From 9307400258eaf4265174f14f85fff69a526b562a Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Tue, 3 Nov 2026 14:20:40 +0100
-Subject: [PATCH 41/57] s10-terminal: freeze refresher and monitors with the
+Subject: [PATCH 41/60] s10-terminal: freeze refresher and monitors with the
  cgroup-v1 freezer (tmux undoes SIGSTOP; comm names are 15 chars)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

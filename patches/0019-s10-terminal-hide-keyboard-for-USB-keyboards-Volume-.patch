@@ -1,7 +1,7 @@
 From f9c564d5afe1a495431cf3aaca2c8894206082aa Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 22:11:45 +0100
-Subject: [PATCH 19/57] s10-terminal: hide keyboard for USB keyboards, Volume
+Subject: [PATCH 19/60] s10-terminal: hide keyboard for USB keyboards, Volume
  Down toggle
 
 ---

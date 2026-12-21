@@ -1,7 +1,7 @@
 From 7cbea1041a8a1821a7b81e6cbd325e70a53c3461 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 04:24:05 +0100
-Subject: [PATCH 02/57] linux-samsung-beyond1lte-downstream: rename config to
+Subject: [PATCH 02/60] linux-samsung-beyond1lte-downstream: rename config to
  match pkgname
 
 ---

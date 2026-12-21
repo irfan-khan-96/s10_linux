@@ -1,7 +1,7 @@
 From f6a1325b4da7217e34bf8ad56ec0159e690190d9 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 12:23:58 +0100
-Subject: [PATCH 09/57] linux-samsung-beyond1lte-downstream: also drop O_DIRECT
+Subject: [PATCH 09/60] linux-samsung-beyond1lte-downstream: also drop O_DIRECT
  when loop refuses direct I/O
 
 ---

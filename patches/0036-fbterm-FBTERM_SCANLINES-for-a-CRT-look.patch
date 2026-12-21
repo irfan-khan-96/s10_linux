@@ -1,7 +1,7 @@
 From 234afb9ffb99c34b68b6fbf54252b7a50d187025 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 2 Nov 2026 01:46:38 +0100
-Subject: [PATCH 36/57] fbterm: FBTERM_SCANLINES for a CRT look
+Subject: [PATCH 36/60] fbterm: FBTERM_SCANLINES for a CRT look
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---

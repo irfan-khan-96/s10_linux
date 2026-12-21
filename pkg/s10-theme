@@ -5,7 +5,7 @@
 #   sudo s10-theme NAME  switch (e.g. amber, dusk): restarts the keyboard and the terminal;
 #                        tmux keeps every window, nothing is lost
 dir=/usr/share/s10-terminal/themes
-cur=$(cat /etc/s10-theme 2>/dev/null || echo amber)
+cur=$(cat /etc/s10-theme 2>/dev/null || echo dusk)
 if [ -z "$1" ]; then
 	for t in "$dir"/*; do
 		n=${t##*/}

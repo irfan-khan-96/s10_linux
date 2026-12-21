@@ -1,7 +1,7 @@
 From 30400a91edc1a1d0a37aabbd00535aa410d2f108 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 2 Nov 2026 00:52:13 +0100
-Subject: [PATCH 32/57] s10-terminal: theme, status bar, touch gestures,
+Subject: [PATCH 32/60] s10-terminal: theme, status bar, touch gestures,
  brightness and night mode, home screen, keyboard pop-ups, boot splash
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

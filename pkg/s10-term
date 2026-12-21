@@ -13,9 +13,9 @@ if [ "$rotate" != 0 ]; then
 else
 	export FBTERM_RESERVE_BOTTOM="$(cat "$FBTERM_RESERVE_FILE" 2>/dev/null || echo 1200)"
 fi
-# Look: the active theme (/etc/s10-theme names it; default amber) sets the 16-colour palette,
+# Look: the active theme (/etc/s10-theme names it; default dusk) sets the 16-colour palette,
 # font, size and scanlines. /etc/s10-scanlines, if present, overrides the theme's scanlines.
-theme="$(cat /etc/s10-theme 2>/dev/null || echo amber)"
+theme="$(cat /etc/s10-theme 2>/dev/null || echo dusk)"
 [ -r "/usr/share/s10-terminal/themes/$theme" ] || theme=amber
 . "/usr/share/s10-terminal/themes/$theme"
 export FBTERM_SCANLINES="$(cat /etc/s10-scanlines 2>/dev/null || echo "$SCANLINES")"

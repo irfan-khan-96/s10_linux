@@ -1,7 +1,7 @@
 From d2774da9564e5cc3d295cdac6d68b6b69413984a Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 12 Dec 2026 23:23:19 +0100
-Subject: [PATCH 54/57] s10-terminal r28: low battery warning at 15, 10 and 5%
+Subject: [PATCH 54/60] s10-terminal r28: low battery warning at 15, 10 and 5%
  (three buzzes and a message that stays until a key press)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

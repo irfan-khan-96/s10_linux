@@ -1,0 +1,363 @@
+From 3d174ae206cf421f0c09efe3c5de228167f9d58e Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Mon, 21 Dec 2026 21:58:02 +0100
+Subject: [PATCH 59/60] s10-terminal r33: themes (amber, dusk) for terminal,
+ keyboard and splash; s10-theme switches
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD    | 18 +++++--
+ device/downstream/s10-terminal/s10-osk     | 59 ++++++++++++++++------
+ device/downstream/s10-terminal/s10-splash  | 36 +++++++++++--
+ device/downstream/s10-terminal/s10-term    | 23 ++++-----
+ device/downstream/s10-terminal/s10-theme   | 23 +++++++++
+ device/downstream/s10-terminal/theme-amber | 19 +++++++
+ device/downstream/s10-terminal/theme-dusk  | 19 +++++++
+ 7 files changed, 159 insertions(+), 38 deletions(-)
+ create mode 100644 device/downstream/s10-terminal/s10-theme
+ create mode 100644 device/downstream/s10-terminal/theme-amber
+ create mode 100644 device/downstream/s10-terminal/theme-dusk
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index a06c1679ba..07818cd0e3 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,7 +2,7 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=32
++pkgrel=33
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+@@ -47,6 +47,9 @@ source="
+ 	s10-write
+ 	write.lua
+ 	s10-notes-commit
++	s10-theme
++	theme-amber
++	theme-dusk
+ 	s10-idle-blank
+ 	s10-touch-absfix
+ 	s10-osk-start
+@@ -70,7 +73,7 @@ source="
+ 	"
+ 
+ package() {
+-	for f in s10-osk s10-menu s10-update s10-awake s10-write s10-notes-commit s10-status s10-splash s10-idle-blank s10-touch-absfix s10-osk-start s10-term; do
++	for f in s10-osk s10-menu s10-update s10-awake s10-write s10-notes-commit s10-theme s10-status s10-splash s10-idle-blank s10-touch-absfix s10-osk-start s10-term; do
+ 		install -Dm755 "$srcdir/$f" "$pkgdir/usr/bin/$f"
+ 	done
+ 	install -Dm755 "$srcdir"/s10-splash.initd "$pkgdir"/etc/init.d/s10-splash
+@@ -84,6 +87,8 @@ package() {
+ 	install -Dm644 "$srcdir"/tmux.conf "$pkgdir"/etc/tmux.conf
+ 	install -Dm644 "$srcdir"/smb.conf "$pkgdir"/usr/share/s10-terminal/smb.conf
+ 	install -Dm644 "$srcdir"/write.lua "$pkgdir"/usr/share/s10-terminal/write.lua
++	install -Dm644 "$srcdir"/theme-amber "$pkgdir"/usr/share/s10-terminal/themes/amber
++	install -Dm644 "$srcdir"/theme-dusk "$pkgdir"/usr/share/s10-terminal/themes/dusk
+ 	for f in 05-s10-lpm 10-firewall 20-display-on 30-usb-dhcp 40-s10-tuning 45-s10-battery; do
+ 		install -Dm755 "$srcdir/$f.start" "$pkgdir/etc/local.d/$f.start"
+ 	done
+@@ -99,10 +104,10 @@ package() {
+ }
+ 
+ sha512sums="
+-8dd79cccaa1ba2f89fed035b504267a7a135717aafdb140d398b6e5ff9f862cad4394baf35b3e6a91b7265bbf69c8ef3bfadd5b91ec921adc4a83866fabf0d19  s10-osk
++7365afcef5463a037bff1396618feca9e2d557b57e5daf372b1818c48380b1e8930b66cc05afa47dbd334ccd342397106540f7e3912d3305635fe12bd544edc1  s10-osk
+ 66ec4d36d9592d37849335038ed8703e9a55bc35e9a16a23f6b2e818218fbaac8e870e0e241b13000db4da7f03f1d716df78cb6cb9f96b2495d938934c6c388c  s10-menu
+ 39bf55c1e453af330e2b67387113c32257da794aa9208ef2d8dcb5311a1c7dfc086387ad67bdb3d1076a9613abedf53450e515fbf1c6f6ed8e6da61b69fbd7b6  s10-status
+-603b0ba74e8e825ef9ec4eb3c8c28e0286dad98c0a9c278e9ea9dd8177a4cde6ba1fc3b5463e4cb8980685acfb112dcf4443d9c1dda54cf74aa62d54cf109b0d  s10-splash
++21418807695ae013891106cdf9e07c2227fb88e2ac25328c466265ee15dbd4e95ae8ab53db18c74e07994984bb23533ff69823dfbb3ef942ad7bb016b639f64a  s10-splash
+ 5fe4dd6a2064be409b02483188d9beebd4ab3de1263a62ad2453dfa7d33dcf2494f2ff81860a8443a5db44e97a454f17f0e8b55be921ed85a28e3689c3a0ae9d  s10-splash.initd
+ 04fb5bc314ae3da0142ee8e8d592451edf924ecbcd63b4c7ba9a3659ac78500848735e27df90b2a5546d575b0b3154f996ed23dc5299cefeabff971f74f5df3c  s10-osk.initd
+ d8152bc08c65c19b05f917b7c967555df849b352fc45f8262ffff91f5ce72ca4225a8f1d07a283d481ec2d0c1deb60cd9907172578b27aa55651844001ef6ed5  s10-idle-blank.initd
+@@ -111,10 +116,13 @@ d135dab9c73bf9afabd99391496fcad72b93123b785fe4f4f302dbb0c8016278f81c60549d084db5
+ 5d6bf6cebc10d7e3abc8333b4733cdd3b2bef2d5d8acc88e48f9017e3fa306eb6b0cc60da4a9f0de75954233df4385068e653cf6123fdd6ad795557ba27dde12  s10-write
+ 1dccf16f477ffdc98beca2e72a4e4441ef00e263af6d11729eb48ace2d76dd474cc8b7256181f01bfb2f897038fceb2e873729883944bd301efb554861c11342  write.lua
+ af28e8f8eea8278123d991647c3ede7c059f1ef5740fa7d377f20d7eb1b34acd32b3db8778dd3d8c121ace0dd4e6367864b266b1784105403589629ec6474f82  s10-notes-commit
++899f1a66701f90320f5aed9a1374f3f9fcb2b8c50ee38a9e39b73fdec66f39c14fad8fb079df601227f0a10d4cffd7e8f4f3fcfdac7b94de6cd4f08a70e05016  s10-theme
++d8c589c522487203d818540d9af16895dc61ea8305fbeac1d1e00dc32d8a9cc277fe9f189d5f873cf341c40c0b398a3a2ff7e349216a2333a2e8b892ea2b86f9  theme-amber
++34d3b6f1b10092c92e99676d6de66ae2b02d61d3057d9f8efe47cd9d6bd5107ef1d6198d532507e49ddd50db3b177c1ea9aa09da582654aa700e9faa6f3d21fb  theme-dusk
+ a1e5e8672e338e955fef3094db27e550ceb68f3c5656df9ad390e90101789a14276b28e312c8c38df48891ca49c31834b5808f1b2a8b3f1166d5364a0f69f2d0  s10-idle-blank
+ f5b670528587d518a367b66ae15fd9b5583b7ad666e03051523cf56a1b007469fc5fad535f4d22b12106042e93352b07594ec6dbc4da50766b3757d6e103f12b  s10-touch-absfix
+ 0f06787cbb28a1e53659f3fd410c219d380e17ce771dbf52810bb4a2f246cabd0fde6fba34497bc33b87b21d81d8e368a668013741dced17c84c8b20340714ca  s10-osk-start
+-36d095a1c678b8107859007b4c34c45ffea2e07a06e6fbaed3616736f13e0e556fffecf69bce551f39fbea00073ea6a4687ea5726c7f61946918ac1849e87896  s10-term
++67f5d90f4b4b1cf7bba3c598dd3b157d0069358631179ec39ed9af0c4d94b111f48e3b14d42dd3d56c07ec8147a5eb150e00d6f6f4685a2d802bc42293f36f8f  s10-term
+ 57a90c056354401584f280ba2e94483dd08dc89fbbd643626f04a1d121ddd0c6a180efb477d863ecd4b2da95325ca8576d355c4467a774c39a08f594978e2675  fbtermrc
+ fd54415383f1a8009f3dd726b40dba7dcc4a2f655ecdd6a076cce1de0ecdd2743c5c52ecf0d6b8148b24b9d7284063fd99effd4ea0fc5958073cb1b017b719af  tmux.conf
+ 3886fa72954bb55b62f9a26a2266f2d4f5e6068a6150827c8f8a56c0c3729a08a287da2071bcc4df4853e7840187e70dfdf03a372882c8f6d067cc58a93ae24c  smb.conf
+diff --git a/device/downstream/s10-terminal/s10-osk b/device/downstream/s10-terminal/s10-osk
+index 45308ba61e..d9f93b330a 100644
+--- a/device/downstream/s10-terminal/s10-osk
++++ b/device/downstream/s10-terminal/s10-osk
+@@ -17,7 +17,35 @@ KB_H = int(os.environ.get("S10_OSK_HEIGHT", "1200"))
+ TOP = H_SCREEN - KB_H
+ LL = W * 2                                  # RGB565, 2 bytes per pixel
+ TOUCH = "/dev/input/s10-touchscreen"
+-FONT = "/usr/share/fonts/s10-vt/S10VT-Regular.ttf"           # VT323 + box/block glyphs
++THEMES = "/usr/share/s10-terminal/themes"
++
++def load_theme():
++    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
++    t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
++         "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
++         "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
++         "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
++    try:
++        name = open("/etc/s10-theme").read().strip() or "amber"
++    except OSError:
++        name = "amber"
++    for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
++        try:
++            for line in open(path):
++                line = line.strip()
++                if line and not line.startswith("#") and "=" in line:
++                    k, v = line.split("=", 1)
++                    t[k] = v.strip().strip("'\"")
++            break
++        except OSError:
++            continue
++    return t
++
++def rgb(value):
++    return tuple(int(x) for x in value.split(","))
++
++THEME = load_theme()
++FONT = THEME["KB_FONT"]                                     # from the theme
+ SCANLINES = "/etc/s10-scanlines"                             # every Nth row darker; 0 = off
+ VIBRATOR = "/sys/class/timed_output/vibrator/enable"
+ HAPTICS = "/etc/s10-haptics"                # vibration per key in ms; 0 = off
+@@ -66,19 +94,19 @@ SPACE_STEP = 45                             # px of space-bar swipe per cursor s
+ DEAD_ZONE = 80                              # px above the keyboard where touches are ignored
+ FLICK = 70                                  # px upward on a key: type its corner symbol
+ 
+-# Soft amber phosphor, matching the palette s10-term loads into fbterm: dark amber
+-# keys with amber labels; a key lights up solid amber while pressed.
+-BG, TEXT, DIM, HINT = (5, 2, 0), (244, 178, 64), (128, 88, 26), (156, 108, 36)
+-KEY, SPECIAL = (34, 22, 6), (24, 15, 4)                    # letter keys / function keys
+-ACCENT, ACTIVE = (244, 178, 64), (92, 62, 16)              # pressed / held modifier fill
++# Colours from the theme, matching the palette s10-term loads into fbterm: filled keys
++# with labels in the text colour; a key lights up in the accent colour while pressed.
++BG, TEXT, DIM, HINT = (rgb(THEME[k]) for k in ("KB_BG", "KB_TEXT", "KB_DIM", "KB_HINT"))
++KEY, SPECIAL = rgb(THEME["KB_KEY"]), rgb(THEME["KB_SPECIAL"])      # letter keys / function keys
++ACCENT, ACTIVE = rgb(THEME["KB_ACCENT"]), rgb(THEME["KB_ACTIVE"])  # pressed / held modifier fill
+ PAD = 6
+ 
+ def scan_period():
+     try:
+-        with open(SCANLINES) as f:
++        with open(SCANLINES) as f:                    # /etc/s10-scanlines overrides the theme
+             n = int(f.read())
+     except (OSError, ValueError):
+-        n = 3
++        n = int(THEME["SCANLINES"])
+     return n if n >= 2 else 0
+ SCAN = scan_period()
+ 
+@@ -86,11 +114,12 @@ class Keyboard:
+     def __init__(self):
+         fd = os.open("/dev/fb0", os.O_RDWR)
+         self.fb = mmap.mmap(fd, LL * H_SCREEN, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+-        # sizes in multiples of 25, so a font pixel is a whole number of screen pixels
+-        self.font = ImageFont.truetype(FONT, 75)
+-        self.small = ImageFont.truetype(FONT, 50)
+-        self.tiny = ImageFont.truetype(FONT, 50)
+-        self.big = ImageFont.truetype(FONT, 100)
++        # label sizes from the theme (amber: multiples of 25, whole screen pixels per font pixel)
++        size, small, tiny, big = (int(x) for x in THEME["KB_SIZES"].split())
++        self.font = ImageFont.truetype(FONT, size)
++        self.small = ImageFont.truetype(FONT, small)
++        self.tiny = ImageFont.truetype(FONT, tiny)
++        self.big = ImageFont.truetype(FONT, big)
+         self.screen = np.ndarray((H_SCREEN, W), dtype="<u2", buffer=self.fb)   # fb as pixels
+         self.layer, self.mods = "abc", set()
+         self.pressed = None                      # action of the key under the finger
+@@ -258,8 +287,8 @@ class Keyboard:
+         buzz()
+ 
+ def crisp(d):
+-    """Draw text without smoothing: hard pixel edges, like the terminal."""
+-    d.fontmode = "1"
++    """Pixel themes draw text without smoothing (hard edges, like the terminal); others smooth."""
++    d.fontmode = "1" if THEME["KB_CRISP"] == "1" else "L"
+     return d
+ 
+ 
+diff --git a/device/downstream/s10-terminal/s10-splash b/device/downstream/s10-terminal/s10-splash
+index c3f2b01856..d617092f7f 100644
+--- a/device/downstream/s10-terminal/s10-splash
++++ b/device/downstream/s10-terminal/s10-splash
+@@ -8,8 +8,36 @@ import fcntl, mmap, os
+ W, H = 1440, 3040
+ LL = W * 2
+ CACHE = "/var/cache/s10-terminal/splash.rgb565"
+-FONT = "/usr/share/fonts/s10-vt/S10VT-Regular.ttf"
+-AMBER, DIM, BG = (244, 178, 64), (128, 88, 26), (5, 2, 0)
++THEMES = "/usr/share/s10-terminal/themes"
++
++def load_theme():
++    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
++    t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
++         "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
++         "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
++         "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
++    try:
++        name = open("/etc/s10-theme").read().strip() or "amber"
++    except OSError:
++        name = "amber"
++    for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
++        try:
++            for line in open(path):
++                line = line.strip()
++                if line and not line.startswith("#") and "=" in line:
++                    k, v = line.split("=", 1)
++                    t[k] = v.strip().strip("'\"")
++            break
++        except OSError:
++            continue
++    return t
++
++def rgb(value):
++    return tuple(int(x) for x in value.split(","))
++
++THEME = load_theme()
++FONT = THEME["KB_FONT"]
++AMBER, DIM, BG = rgb(THEME["KB_TEXT"]), rgb(THEME["KB_DIM"]), rgb(THEME["KB_BG"])
+ 
+ def render():
+     """Amber 'BIOS' screen in the terminal's font, with the same scanlines as fbterm."""
+@@ -17,7 +45,7 @@ def render():
+     from PIL import Image, ImageDraw, ImageFont
+     img = Image.new("RGB", (W, H), BG)
+     d = ImageDraw.Draw(img)
+-    d.fontmode = "1"                  # no smoothing: hard pixel edges, like the terminal
++    d.fontmode = "1" if THEME["KB_CRISP"] == "1" else "L"   # pixel themes: hard edges, like the terminal
+     big, text = ImageFont.truetype(FONT, 300), ImageFont.truetype(FONT, 75)
+     d.text((W / 2, 900), "S10", font=big, fill=AMBER, anchor="mm")
+     d.rectangle((120, 1120, W - 120, 1126), fill=DIM)
+@@ -37,7 +65,7 @@ def render():
+         with open("/etc/s10-scanlines") as f:
+             n = int(f.read())
+     except (OSError, ValueError):
+-        n = 3
++        n = int(THEME["SCANLINES"])
+     if n >= 2:
+         px[n - 1::n] = (px[n - 1::n] >> 1) & 0x7BEF
+     data = px.tobytes()
+diff --git a/device/downstream/s10-terminal/s10-term b/device/downstream/s10-terminal/s10-term
+index c4695fa8e3..fffaa132bd 100644
+--- a/device/downstream/s10-terminal/s10-term
++++ b/device/downstream/s10-terminal/s10-term
+@@ -13,20 +13,15 @@ if [ "$rotate" != 0 ]; then
+ else
+ 	export FBTERM_RESERVE_BOTTOM="$(cat "$FBTERM_RESERVE_FILE" 2>/dev/null || echo 1200)"
+ fi
+-# CRT scanlines: every Nth pixel row at half brightness; /etc/s10-scanlines holds N (0 = off)
+-export FBTERM_SCANLINES="$(cat /etc/s10-scanlines 2>/dev/null || echo 3)"
+-# Soft amber phosphor palette, set with fbterm's "ESC [ 3 ; n ; r ; g ; b }". A monochrome
+-# screen: the 16 colours are amber shades (reds lean orange, greens lean yellow) so
+-# ls, git and htop stay readable. 7 = text, 8 = dim, 12 = highlight (shared with tmux,
+-# the home screen and the on-screen keyboard).
+-palette='0;5;2;0 1;235;110;60 2;214;190;96 3;235;188;80 4;180;126;52 5;222;132;92
+-6;226;180;118 7;244;178;64 8;128;88;26 9;245;130;90 10;232;208;120 11;242;204;110
+-12;245;195;100 13;240;160;116 14;240;204;150 15;250;220;160'
++# Look: the active theme (/etc/s10-theme names it; default amber) sets the 16-colour palette,
++# font, size and scanlines. /etc/s10-scanlines, if present, overrides the theme's scanlines.
++theme="$(cat /etc/s10-theme 2>/dev/null || echo amber)"
++[ -r "/usr/share/s10-terminal/themes/$theme" ] || theme=amber
++. "/usr/share/s10-terminal/themes/$theme"
++export FBTERM_SCANLINES="$(cat /etc/s10-scanlines 2>/dev/null || echo "$SCANLINES")"
++# palette set with fbterm's "ESC [ 3 ; n ; r ; g ; b }"; 7 = text, 8 = dim, 12 = highlight
+ seq=""
+-for c in $palette; do seq="$seq\033[3;$c}"; done
+-# S10 VT = VT323 plus box/block glyphs; JetBrains Mono fills in anything else.
+-# Size 75 makes one font pixel exactly 3x3 screen pixels (48x24 cells); with anti-aliasing
+-# off (61-s10-vt-crisp.conf) every edge is sharp and each scanline (period 3) falls once per font pixel.
++for c in $PALETTE; do seq="$seq\033[3;$c}"; done
+ # fbterm hands its child TERM=linux (8 colours); tmux must see TERM=fbterm (256 colours).
+-exec fbterm --screen-rotate="$rotate" --font-names="S10 VT,JetBrains Mono" --font-size=75 -- \
++exec fbterm --screen-rotate="$rotate" --font-names="$FONT_NAMES" --font-size="$FONT_SIZE" -- \
+ 	sh -c "printf '$seq\033[2J'; TERM=fbterm exec tmux new -A -s main -n menu s10-menu"
+diff --git a/device/downstream/s10-terminal/s10-theme b/device/downstream/s10-terminal/s10-theme
+new file mode 100644
+index 0000000000..171bcbd836
+--- /dev/null
++++ b/device/downstream/s10-terminal/s10-theme
+@@ -0,0 +1,23 @@
++#!/bin/sh
++# Look of the S10 terminal (colours, font, scanlines) for the terminal, home screen, tmux,
++# write app, keyboard and boot splash.
++#   s10-theme            list the themes, the active one marked *
++#   sudo s10-theme NAME  switch (e.g. amber, dusk): restarts the keyboard and the terminal;
++#                        tmux keeps every window, nothing is lost
++dir=/usr/share/s10-terminal/themes
++cur=$(cat /etc/s10-theme 2>/dev/null || echo amber)
++if [ -z "$1" ]; then
++	for t in "$dir"/*; do
++		n=${t##*/}
++		desc=$(sed -n "s/^NAME='\(.*\)'/\1/p" "$t")
++		[ "$n" = "$cur" ] && echo "* $n ($desc)" || echo "  $n ($desc)"
++	done
++	exit 0
++fi
++[ -r "$dir/$1" ] || { echo "no theme '$1'; see: s10-theme"; exit 1; }
++[ "$(id -u)" = 0 ] || { echo "run it with sudo: sudo s10-theme $1"; exit 1; }
++echo "$1" > /etc/s10-theme
++rm -f /var/cache/s10-terminal/splash.rgb565      # boot splash: re-rendered in the new look
++rc-service s10-osk restart >/dev/null 2>&1
++pkill -x fbterm                                  # tty1 starts the terminal again in the new look
++echo "theme: $1"
+diff --git a/device/downstream/s10-terminal/theme-amber b/device/downstream/s10-terminal/theme-amber
+new file mode 100644
+index 0000000000..6ad138db4d
+--- /dev/null
++++ b/device/downstream/s10-terminal/theme-amber
+@@ -0,0 +1,19 @@
++# S10 theme "amber": monochrome amber phosphor, VT323 pixel font, scanlines.
++# Read by s10-term (shell), s10-osk and s10-splash (key=value). Palette: 16 entries
++# "index;r;g;b", 7 = text, 8 = dim, 12 = highlight, 15 = bright, 0 = background.
++NAME='Amber'
++PALETTE='0;5;2;0 1;235;110;60 2;214;190;96 3;235;188;80 4;180;126;52 5;222;132;92 6;226;180;118 7;244;178;64 8;128;88;26 9;245;130;90 10;232;208;120 11;242;204;110 12;245;195;100 13;240;160;116 14;240;204;150 15;250;220;160'
++FONT_NAMES='S10 VT,JetBrains Mono'
++FONT_SIZE=75
++SCANLINES=3
++KB_FONT='/usr/share/fonts/s10-vt/S10VT-Regular.ttf'
++KB_SIZES='75 50 50 100'
++KB_CRISP=1
++KB_BG='5,2,0'
++KB_TEXT='244,178,64'
++KB_DIM='128,88,26'
++KB_HINT='156,108,36'
++KB_KEY='34,22,6'
++KB_SPECIAL='24,15,4'
++KB_ACCENT='244,178,64'
++KB_ACTIVE='92,62,16'
+diff --git a/device/downstream/s10-terminal/theme-dusk b/device/downstream/s10-terminal/theme-dusk
+new file mode 100644
+index 0000000000..00ac00ab94
+--- /dev/null
++++ b/device/downstream/s10-terminal/theme-dusk
+@@ -0,0 +1,19 @@
++# S10 theme "dusk": warm modern dark (in the spirit of Gruvbox Material), JetBrains Mono,
++# no scanlines. Soft warm-grey background instead of pure black, gentle multi-colour text,
++# still low in blue. Same keys as theme-amber (7 text, 8 dim, 12 highlight, 15 bright).
++NAME='Dusk'
++PALETTE='0;29;27;24 1;234;105;98 2;169;182;101 3;216;166;87 4;125;174;163 5;211;134;155 6;137;180;130 7;212;190;152 8;124;111;100 9;240;125;115 10;184;196;116 11;231;184;104 12;231;184;104 13;222;150;170 14;152;196;146 15;235;219;178'
++FONT_NAMES='JetBrains Mono'
++FONT_SIZE=50
++SCANLINES=0
++KB_FONT='/usr/share/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf'
++KB_SIZES='58 40 36 80'
++KB_CRISP=0
++KB_BG='29,27,24'
++KB_TEXT='212,190,152'
++KB_DIM='124,111,100'
++KB_HINT='150,136,120'
++KB_KEY='50,47,42'
++KB_SPECIAL='40,37,33'
++KB_ACCENT='231,184,104'
++KB_ACTIVE='86,74,58'
+-- 
+2.53.0
+

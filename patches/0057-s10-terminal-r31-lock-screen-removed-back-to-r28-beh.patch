@@ -1,7 +1,7 @@
 From 2df7341a21c7f2a87f7837d3fe987ff4b030f442 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 20 Dec 2026 10:03:49 +0100
-Subject: [PATCH 57/57] s10-terminal r31: lock screen removed (back to r28
+Subject: [PATCH 57/60] s10-terminal r31: lock screen removed (back to r28
  behaviour), its leftovers cleaned up on upgrade
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

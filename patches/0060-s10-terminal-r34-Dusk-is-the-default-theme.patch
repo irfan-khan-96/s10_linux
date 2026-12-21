@@ -1,0 +1,134 @@
+From bd0ca1a9ff565e39e840e9abb4f96ebc25d1c06e Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Mon, 21 Dec 2026 22:14:53 +0100
+Subject: [PATCH 60/60] s10-terminal r34: Dusk is the default theme
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD   | 10 +++++-----
+ device/downstream/s10-terminal/s10-osk    |  6 +++---
+ device/downstream/s10-terminal/s10-splash |  6 +++---
+ device/downstream/s10-terminal/s10-term   |  4 ++--
+ device/downstream/s10-terminal/s10-theme  |  2 +-
+ 5 files changed, 14 insertions(+), 14 deletions(-)
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index 07818cd0e3..70e785de3f 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,7 +2,7 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=33
++pkgrel=34
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+@@ -104,10 +104,10 @@ package() {
+ }
+ 
+ sha512sums="
+-7365afcef5463a037bff1396618feca9e2d557b57e5daf372b1818c48380b1e8930b66cc05afa47dbd334ccd342397106540f7e3912d3305635fe12bd544edc1  s10-osk
++c5f1f51430dda041a9ab3bffd35e86ed40388117a87ecedd9309054d04d3fce3cf5514aecfc17e26e897bbc9957883501e4e364782c062caf3b9b38283ad42d6  s10-osk
+ 66ec4d36d9592d37849335038ed8703e9a55bc35e9a16a23f6b2e818218fbaac8e870e0e241b13000db4da7f03f1d716df78cb6cb9f96b2495d938934c6c388c  s10-menu
+ 39bf55c1e453af330e2b67387113c32257da794aa9208ef2d8dcb5311a1c7dfc086387ad67bdb3d1076a9613abedf53450e515fbf1c6f6ed8e6da61b69fbd7b6  s10-status
+-21418807695ae013891106cdf9e07c2227fb88e2ac25328c466265ee15dbd4e95ae8ab53db18c74e07994984bb23533ff69823dfbb3ef942ad7bb016b639f64a  s10-splash
++57e59e50692fbd568fa8cf7bbff84185c684fec29e51a4619384bad6b74793e895bead36df3269ec67a7dae5c2d559dcd78552e29ea0e918170bfe1ff8de934d  s10-splash
+ 5fe4dd6a2064be409b02483188d9beebd4ab3de1263a62ad2453dfa7d33dcf2494f2ff81860a8443a5db44e97a454f17f0e8b55be921ed85a28e3689c3a0ae9d  s10-splash.initd
+ 04fb5bc314ae3da0142ee8e8d592451edf924ecbcd63b4c7ba9a3659ac78500848735e27df90b2a5546d575b0b3154f996ed23dc5299cefeabff971f74f5df3c  s10-osk.initd
+ d8152bc08c65c19b05f917b7c967555df849b352fc45f8262ffff91f5ce72ca4225a8f1d07a283d481ec2d0c1deb60cd9907172578b27aa55651844001ef6ed5  s10-idle-blank.initd
+@@ -116,13 +116,13 @@ d135dab9c73bf9afabd99391496fcad72b93123b785fe4f4f302dbb0c8016278f81c60549d084db5
+ 5d6bf6cebc10d7e3abc8333b4733cdd3b2bef2d5d8acc88e48f9017e3fa306eb6b0cc60da4a9f0de75954233df4385068e653cf6123fdd6ad795557ba27dde12  s10-write
+ 1dccf16f477ffdc98beca2e72a4e4441ef00e263af6d11729eb48ace2d76dd474cc8b7256181f01bfb2f897038fceb2e873729883944bd301efb554861c11342  write.lua
+ af28e8f8eea8278123d991647c3ede7c059f1ef5740fa7d377f20d7eb1b34acd32b3db8778dd3d8c121ace0dd4e6367864b266b1784105403589629ec6474f82  s10-notes-commit
+-899f1a66701f90320f5aed9a1374f3f9fcb2b8c50ee38a9e39b73fdec66f39c14fad8fb079df601227f0a10d4cffd7e8f4f3fcfdac7b94de6cd4f08a70e05016  s10-theme
++6894e25cc6cca5447be4dd882ebb12c7161f62d1c730bf53d4a784bf5a6e9e76f60368a22a629be14a17631d3f9cfc10fb4f995f919ba1c831ff84ac6f8d3e1e  s10-theme
+ d8c589c522487203d818540d9af16895dc61ea8305fbeac1d1e00dc32d8a9cc277fe9f189d5f873cf341c40c0b398a3a2ff7e349216a2333a2e8b892ea2b86f9  theme-amber
+ 34d3b6f1b10092c92e99676d6de66ae2b02d61d3057d9f8efe47cd9d6bd5107ef1d6198d532507e49ddd50db3b177c1ea9aa09da582654aa700e9faa6f3d21fb  theme-dusk
+ a1e5e8672e338e955fef3094db27e550ceb68f3c5656df9ad390e90101789a14276b28e312c8c38df48891ca49c31834b5808f1b2a8b3f1166d5364a0f69f2d0  s10-idle-blank
+ f5b670528587d518a367b66ae15fd9b5583b7ad666e03051523cf56a1b007469fc5fad535f4d22b12106042e93352b07594ec6dbc4da50766b3757d6e103f12b  s10-touch-absfix
+ 0f06787cbb28a1e53659f3fd410c219d380e17ce771dbf52810bb4a2f246cabd0fde6fba34497bc33b87b21d81d8e368a668013741dced17c84c8b20340714ca  s10-osk-start
+-67f5d90f4b4b1cf7bba3c598dd3b157d0069358631179ec39ed9af0c4d94b111f48e3b14d42dd3d56c07ec8147a5eb150e00d6f6f4685a2d802bc42293f36f8f  s10-term
++4dcb4f4cf96ef8a7886b526de23d8d9c4236de116b9bc1313a6df1caf0f2ac1236464828d1fa8d1f8212e55d8c2c1cd4e2d48045e97cdeac5bf50e92df87a13c  s10-term
+ 57a90c056354401584f280ba2e94483dd08dc89fbbd643626f04a1d121ddd0c6a180efb477d863ecd4b2da95325ca8576d355c4467a774c39a08f594978e2675  fbtermrc
+ fd54415383f1a8009f3dd726b40dba7dcc4a2f655ecdd6a076cce1de0ecdd2743c5c52ecf0d6b8148b24b9d7284063fd99effd4ea0fc5958073cb1b017b719af  tmux.conf
+ 3886fa72954bb55b62f9a26a2266f2d4f5e6068a6150827c8f8a56c0c3729a08a287da2071bcc4df4853e7840187e70dfdf03a372882c8f6d067cc58a93ae24c  smb.conf
+diff --git a/device/downstream/s10-terminal/s10-osk b/device/downstream/s10-terminal/s10-osk
+index d9f93b330a..e07c0b1d34 100644
+--- a/device/downstream/s10-terminal/s10-osk
++++ b/device/downstream/s10-terminal/s10-osk
+@@ -20,15 +20,15 @@ TOUCH = "/dev/input/s10-touchscreen"
+ THEMES = "/usr/share/s10-terminal/themes"
+ 
+ def load_theme():
+-    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
++    """The active look (/etc/s10-theme names a file in THEMES; default dusk), as a dict."""
+     t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
+          "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
+          "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
+          "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
+     try:
+-        name = open("/etc/s10-theme").read().strip() or "amber"
++        name = open("/etc/s10-theme").read().strip() or "dusk"
+     except OSError:
+-        name = "amber"
++        name = "dusk"
+     for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
+         try:
+             for line in open(path):
+diff --git a/device/downstream/s10-terminal/s10-splash b/device/downstream/s10-terminal/s10-splash
+index d617092f7f..528a90cbe7 100644
+--- a/device/downstream/s10-terminal/s10-splash
++++ b/device/downstream/s10-terminal/s10-splash
+@@ -11,15 +11,15 @@ CACHE = "/var/cache/s10-terminal/splash.rgb565"
+ THEMES = "/usr/share/s10-terminal/themes"
+ 
+ def load_theme():
+-    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
++    """The active look (/etc/s10-theme names a file in THEMES; default dusk), as a dict."""
+     t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
+          "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
+          "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
+          "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
+     try:
+-        name = open("/etc/s10-theme").read().strip() or "amber"
++        name = open("/etc/s10-theme").read().strip() or "dusk"
+     except OSError:
+-        name = "amber"
++        name = "dusk"
+     for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
+         try:
+             for line in open(path):
+diff --git a/device/downstream/s10-terminal/s10-term b/device/downstream/s10-terminal/s10-term
+index fffaa132bd..97ea06c71f 100644
+--- a/device/downstream/s10-terminal/s10-term
++++ b/device/downstream/s10-terminal/s10-term
+@@ -13,9 +13,9 @@ if [ "$rotate" != 0 ]; then
+ else
+ 	export FBTERM_RESERVE_BOTTOM="$(cat "$FBTERM_RESERVE_FILE" 2>/dev/null || echo 1200)"
+ fi
+-# Look: the active theme (/etc/s10-theme names it; default amber) sets the 16-colour palette,
++# Look: the active theme (/etc/s10-theme names it; default dusk) sets the 16-colour palette,
+ # font, size and scanlines. /etc/s10-scanlines, if present, overrides the theme's scanlines.
+-theme="$(cat /etc/s10-theme 2>/dev/null || echo amber)"
++theme="$(cat /etc/s10-theme 2>/dev/null || echo dusk)"
+ [ -r "/usr/share/s10-terminal/themes/$theme" ] || theme=amber
+ . "/usr/share/s10-terminal/themes/$theme"
+ export FBTERM_SCANLINES="$(cat /etc/s10-scanlines 2>/dev/null || echo "$SCANLINES")"
+diff --git a/device/downstream/s10-terminal/s10-theme b/device/downstream/s10-terminal/s10-theme
+index 171bcbd836..9ebd3b8653 100644
+--- a/device/downstream/s10-terminal/s10-theme
++++ b/device/downstream/s10-terminal/s10-theme
+@@ -5,7 +5,7 @@
+ #   sudo s10-theme NAME  switch (e.g. amber, dusk): restarts the keyboard and the terminal;
+ #                        tmux keeps every window, nothing is lost
+ dir=/usr/share/s10-terminal/themes
+-cur=$(cat /etc/s10-theme 2>/dev/null || echo amber)
++cur=$(cat /etc/s10-theme 2>/dev/null || echo dusk)
+ if [ -z "$1" ]; then
+ 	for t in "$dir"/*; do
+ 		n=${t##*/}
+-- 
+2.53.0
+

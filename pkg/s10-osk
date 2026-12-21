@@ -20,15 +20,15 @@ TOUCH = "/dev/input/s10-touchscreen"
 THEMES = "/usr/share/s10-terminal/themes"
 
 def load_theme():
-    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
+    """The active look (/etc/s10-theme names a file in THEMES; default dusk), as a dict."""
     t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
          "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
          "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
          "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
     try:
-        name = open("/etc/s10-theme").read().strip() or "amber"
+        name = open("/etc/s10-theme").read().strip() or "dusk"
     except OSError:
-        name = "amber"
+        name = "dusk"
     for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
         try:
             for line in open(path):

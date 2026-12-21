@@ -1,7 +1,7 @@
 From 17bec95ec6ae2ce27ac4fd53722b597c826dad43 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 18:20:00 +0100
-Subject: [PATCH 12/57] fbterm: new local package (Debian 1.7-5 patches)
+Subject: [PATCH 12/60] fbterm: new local package (Debian 1.7-5 patches)
 
 ---
  main/fbterm/APKBUILD | 43 +++++++++++++++++++++++++++++++++++++++++++
