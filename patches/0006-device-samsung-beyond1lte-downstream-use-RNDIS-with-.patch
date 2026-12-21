@@ -1,7 +1,7 @@
 From a97189a866796695648d7ee17045a767a94cf3b8 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 09:47:16 +0100
-Subject: [PATCH 06/60] device-samsung-beyond1lte-downstream: use RNDIS with
+Subject: [PATCH 06/62] device-samsung-beyond1lte-downstream: use RNDIS with
  Samsung USB IDs
 
 ---

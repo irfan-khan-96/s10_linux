@@ -1,7 +1,7 @@
 From 0a0d393b34030380af125489297c25b5589d4a96 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 22:13:41 +0100
-Subject: [PATCH 20/60] s10-terminal: keyboard state follows the running
+Subject: [PATCH 20/62] s10-terminal: keyboard state follows the running
  terminal at startup
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

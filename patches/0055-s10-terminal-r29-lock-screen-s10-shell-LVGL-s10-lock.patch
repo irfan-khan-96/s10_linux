@@ -1,7 +1,7 @@
 From 92ae3eb4f8d5684186ad731805959dd7a05594eb Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 20 Dec 2026 09:38:58 +0100
-Subject: [PATCH 55/60] s10-terminal r29: lock screen (s10-shell, LVGL),
+Subject: [PATCH 55/62] s10-terminal r29: lock screen (s10-shell, LVGL),
  s10-lock to set a PIN; locks when the screen goes off and at boot
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

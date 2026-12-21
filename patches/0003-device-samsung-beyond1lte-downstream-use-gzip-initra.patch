@@ -1,7 +1,7 @@
 From 3a96a0cda28a5372c9ce216f08ec89b540c1c18b Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 09:17:20 +0100
-Subject: [PATCH 03/60] device-samsung-beyond1lte-downstream: use gzip
+Subject: [PATCH 03/62] device-samsung-beyond1lte-downstream: use gzip
  initramfs (no zstd in 4.14)
 
 ---

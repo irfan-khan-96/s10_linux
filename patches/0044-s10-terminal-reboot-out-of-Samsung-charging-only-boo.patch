@@ -1,7 +1,7 @@
 From 3af71313a2a5caf3a94d2645d15a3fa5cc47b6ad Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Fri, 6 Nov 2026 23:47:24 +0100
-Subject: [PATCH 44/60] s10-terminal: reboot out of Samsung charging-only boot
+Subject: [PATCH 44/62] s10-terminal: reboot out of Samsung charging-only boot
  (no touch); keyboard waits for the touchscreen
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,7 +1,7 @@
 From 1e65feb36ed5c2e8648868f8e90dfec75c0c1d57 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 7 Nov 2026 23:47:21 +0100
-Subject: [PATCH 52/60] s10-terminal r26: one writing app - start screen
+Subject: [PATCH 52/62] s10-terminal r26: one writing app - start screen
  (today's journal, new note, search, recent), journal moved into
  ~/notes/journal, menu has a single write entry
 

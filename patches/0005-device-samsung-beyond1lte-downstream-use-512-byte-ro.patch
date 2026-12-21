@@ -1,7 +1,7 @@
 From 97538f26fceab5feb047051b64c6c63cf66b92b9 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sat, 31 Oct 2026 09:42:17 +0100
-Subject: [PATCH 05/60] device-samsung-beyond1lte-downstream: use 512-byte
+Subject: [PATCH 05/62] device-samsung-beyond1lte-downstream: use 512-byte
  rootfs sectors (4.14 loop partscan)
 
 ---

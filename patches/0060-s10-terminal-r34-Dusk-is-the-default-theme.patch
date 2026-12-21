@@ -1,7 +1,7 @@
 From bd0ca1a9ff565e39e840e9abb4f96ebc25d1c06e Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 21 Dec 2026 22:14:53 +0100
-Subject: [PATCH 60/60] s10-terminal r34: Dusk is the default theme
+Subject: [PATCH 60/62] s10-terminal r34: Dusk is the default theme
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---

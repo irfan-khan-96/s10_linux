@@ -1,0 +1,46 @@
+From 2a9bc89a069de70c972b3e3a52bb881590ffdb41 Mon Sep 17 00:00:00 2001
+From: khan <khan@localhost>
+Date: Mon, 21 Dec 2026 22:36:43 +0100
+Subject: [PATCH 62/62] s10-terminal r36: manual pages for the everyday tools
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ device/downstream/s10-terminal/APKBUILD | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/device/downstream/s10-terminal/APKBUILD b/device/downstream/s10-terminal/APKBUILD
+index 2feba8d638..a0f67e6e08 100644
+--- a/device/downstream/s10-terminal/APKBUILD
++++ b/device/downstream/s10-terminal/APKBUILD
+@@ -2,12 +2,27 @@
+ # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
+ pkgname=s10-terminal
+ pkgver=1
+-pkgrel=35
++pkgrel=36
+ pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
+ url="https://postmarketos.org"
+ arch="aarch64"
+ license="MIT AND OFL-1.1"
+ depends="
++	apk-tools-doc
++	busybox-doc
++	git-doc
++	htop-doc
++	iw-doc
++	less-doc
++	nano-doc
++	neovim-doc
++	networkmanager-doc
++	openrc-doc
++	openssh-doc
++	strace-doc
++	tmux-doc
++	tree-doc
++	util-linux-doc
+ 	fbterm
+ 	font-jetbrains-mono
+ 	git
+-- 
+2.53.0
+

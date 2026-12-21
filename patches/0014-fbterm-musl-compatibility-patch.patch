@@ -1,7 +1,7 @@
 From e4ee728d0bc9b280b3728337f4ac3800d68abd37 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 18:43:36 +0100
-Subject: [PATCH 14/60] fbterm: musl compatibility patch
+Subject: [PATCH 14/62] fbterm: musl compatibility patch
 
 ---
  main/fbterm/APKBUILD          |  2 ++

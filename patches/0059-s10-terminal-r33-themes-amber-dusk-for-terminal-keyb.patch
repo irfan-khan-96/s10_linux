@@ -1,7 +1,7 @@
 From 3d174ae206cf421f0c09efe3c5de228167f9d58e Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 21 Dec 2026 21:58:02 +0100
-Subject: [PATCH 59/60] s10-terminal r33: themes (amber, dusk) for terminal,
+Subject: [PATCH 59/62] s10-terminal r33: themes (amber, dusk) for terminal,
  keyboard and splash; s10-theme switches
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

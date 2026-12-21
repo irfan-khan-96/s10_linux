@@ -1,7 +1,7 @@
 From ad1708e0bda2fc1ee8a5f39c04e851290a1e35c5 Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 23:59:41 +0100
-Subject: [PATCH 28/60] s10-terminal: 1 s pause when waking the screen, plain
+Subject: [PATCH 28/62] s10-terminal: 1 s pause when waking the screen, plain
  unblank at startup
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

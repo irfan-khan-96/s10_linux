@@ -1,7 +1,7 @@
 From b418caa7a599a0def062138c08e76e44e682f14a Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Mon, 2 Nov 2026 00:14:57 +0100
-Subject: [PATCH 29/60] s10-terminal: no gettys on tty2-6, so the console
+Subject: [PATCH 29/62] s10-terminal: no gettys on tty2-6, so the console
  cannot switch away from fbterm
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

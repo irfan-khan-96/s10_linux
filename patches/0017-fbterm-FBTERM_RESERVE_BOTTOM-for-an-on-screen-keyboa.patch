@@ -1,7 +1,7 @@
 From 567c38c95db604bda186ec443302ddc747ba558f Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 1 Nov 2026 19:22:54 +0100
-Subject: [PATCH 17/60] fbterm: FBTERM_RESERVE_BOTTOM for an on-screen keyboard
+Subject: [PATCH 17/62] fbterm: FBTERM_RESERVE_BOTTOM for an on-screen keyboard
 
 ---
  main/fbterm/APKBUILD             |  4 +++-

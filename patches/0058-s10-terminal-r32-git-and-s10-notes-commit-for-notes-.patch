@@ -1,7 +1,7 @@
 From 7af146279bb15a9dbf87cf460aa197b427178eca Mon Sep 17 00:00:00 2001
 From: khan <khan@localhost>
 Date: Sun, 20 Dec 2026 10:10:15 +0100
-Subject: [PATCH 58/60] s10-terminal r32: git and s10-notes-commit for notes
+Subject: [PATCH 58/62] s10-terminal r32: git and s10-notes-commit for notes
  sync with the PC
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
