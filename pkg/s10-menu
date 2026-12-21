@@ -89,13 +89,16 @@ class Home:
         curses.use_default_colors()
         curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED | curses.BUTTON1_RELEASED)
         curses.mouseinterval(0)
-        curses.init_pair(1, 8, -1)                 # dim amber
-        curses.init_pair(2, 7, -1)                 # amber
-        curses.init_pair(3, 15, -1)                # bright amber
-        curses.init_pair(4, 0, 7)                  # inverse: selection
+        # palette slots from the theme: 8 dim, 7 text, 15 bright, 12 highlight
+        curses.init_pair(1, 8, -1)                 # dim
+        curses.init_pair(2, 7, -1)                 # text
+        curses.init_pair(3, 15, -1)                # bright
+        curses.init_pair(4, 0, 12)                 # selection bar in the highlight colour
         curses.init_pair(5, 0, 9)                  # warning badge
+        curses.init_pair(6, 12, -1)                # highlight: the big clock
         self.dim, self.text = curses.color_pair(1), curses.color_pair(2)
         self.bright, self.inverse = curses.color_pair(3), curses.color_pair(4)
+        self.accent = curses.color_pair(6)
         self.rows = {}                             # screen row -> item index
 
     def put(self, y, x, text, attr=0):
@@ -125,7 +128,7 @@ class Home:
         clock = big_clock(f"{now:%H:%M}")
         x = max((w - len(clock[0])) // 2, 2)
         for line in clock:
-            self.put(y, x, line, self.text); y += 1
+            self.put(y, x, line, self.accent); y += 1
         date = f"{now:%A %d %B %Y}".upper()
         self.put(y + (0 if compact else 1), max((w - len(date)) // 2, 2), date, self.dim)
         y += 2 if compact else 3
