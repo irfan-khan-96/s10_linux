@@ -2,12 +2,27 @@
 # setup that turns samsung-beyond1lte-downstream into a pocket terminal.
 pkgname=s10-terminal
 pkgver=1
-pkgrel=35
+pkgrel=36
 pkgdesc="Galaxy S10 pocket terminal: fbterm + tmux, on-screen keyboard, hardening"
 url="https://postmarketos.org"
 arch="aarch64"
 license="MIT AND OFL-1.1"
 depends="
+	apk-tools-doc
+	busybox-doc
+	git-doc
+	htop-doc
+	iw-doc
+	less-doc
+	nano-doc
+	neovim-doc
+	networkmanager-doc
+	openrc-doc
+	openssh-doc
+	strace-doc
+	tmux-doc
+	tree-doc
+	util-linux-doc
 	fbterm
 	font-jetbrains-mono
 	git
