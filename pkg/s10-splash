@@ -8,8 +8,36 @@ import fcntl, mmap, os
 W, H = 1440, 3040
 LL = W * 2
 CACHE = "/var/cache/s10-terminal/splash.rgb565"
-FONT = "/usr/share/fonts/s10-vt/S10VT-Regular.ttf"
-AMBER, DIM, BG = (244, 178, 64), (128, 88, 26), (5, 2, 0)
+THEMES = "/usr/share/s10-terminal/themes"
+
+def load_theme():
+    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
+    t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
+         "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
+         "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
+         "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
+    try:
+        name = open("/etc/s10-theme").read().strip() or "amber"
+    except OSError:
+        name = "amber"
+    for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
+        try:
+            for line in open(path):
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    t[k] = v.strip().strip("'\"")
+            break
+        except OSError:
+            continue
+    return t
+
+def rgb(value):
+    return tuple(int(x) for x in value.split(","))
+
+THEME = load_theme()
+FONT = THEME["KB_FONT"]
+AMBER, DIM, BG = rgb(THEME["KB_TEXT"]), rgb(THEME["KB_DIM"]), rgb(THEME["KB_BG"])
 
 def render():
     """Amber 'BIOS' screen in the terminal's font, with the same scanlines as fbterm."""
@@ -17,7 +45,7 @@ def render():
     from PIL import Image, ImageDraw, ImageFont
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    d.fontmode = "1"                  # no smoothing: hard pixel edges, like the terminal
+    d.fontmode = "1" if THEME["KB_CRISP"] == "1" else "L"   # pixel themes: hard edges, like the terminal
     big, text = ImageFont.truetype(FONT, 300), ImageFont.truetype(FONT, 75)
     d.text((W / 2, 900), "S10", font=big, fill=AMBER, anchor="mm")
     d.rectangle((120, 1120, W - 120, 1126), fill=DIM)
@@ -37,7 +65,7 @@ def render():
         with open("/etc/s10-scanlines") as f:
             n = int(f.read())
     except (OSError, ValueError):
-        n = 3
+        n = int(THEME["SCANLINES"])
     if n >= 2:
         px[n - 1::n] = (px[n - 1::n] >> 1) & 0x7BEF
     data = px.tobytes()

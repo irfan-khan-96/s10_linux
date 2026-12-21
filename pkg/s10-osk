@@ -17,7 +17,35 @@ KB_H = int(os.environ.get("S10_OSK_HEIGHT", "1200"))
 TOP = H_SCREEN - KB_H
 LL = W * 2                                  # RGB565, 2 bytes per pixel
 TOUCH = "/dev/input/s10-touchscreen"
-FONT = "/usr/share/fonts/s10-vt/S10VT-Regular.ttf"           # VT323 + box/block glyphs
+THEMES = "/usr/share/s10-terminal/themes"
+
+def load_theme():
+    """The active look (/etc/s10-theme names a file in THEMES; default amber), as a dict."""
+    t = {"KB_FONT": "/usr/share/fonts/s10-vt/S10VT-Regular.ttf", "KB_SIZES": "75 50 50 100",
+         "KB_CRISP": "1", "SCANLINES": "3", "KB_BG": "5,2,0", "KB_TEXT": "244,178,64",
+         "KB_DIM": "128,88,26", "KB_HINT": "156,108,36", "KB_KEY": "34,22,6",
+         "KB_SPECIAL": "24,15,4", "KB_ACCENT": "244,178,64", "KB_ACTIVE": "92,62,16"}
+    try:
+        name = open("/etc/s10-theme").read().strip() or "amber"
+    except OSError:
+        name = "amber"
+    for path in (f"{THEMES}/{name}", f"{THEMES}/amber"):
+        try:
+            for line in open(path):
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    t[k] = v.strip().strip("'\"")
+            break
+        except OSError:
+            continue
+    return t
+
+def rgb(value):
+    return tuple(int(x) for x in value.split(","))
+
+THEME = load_theme()
+FONT = THEME["KB_FONT"]                                     # from the theme
 SCANLINES = "/etc/s10-scanlines"                             # every Nth row darker; 0 = off
 VIBRATOR = "/sys/class/timed_output/vibrator/enable"
 HAPTICS = "/etc/s10-haptics"                # vibration per key in ms; 0 = off
@@ -66,19 +94,19 @@ SPACE_STEP = 45                             # px of space-bar swipe per cursor s
 DEAD_ZONE = 80                              # px above the keyboard where touches are ignored
 FLICK = 70                                  # px upward on a key: type its corner symbol
 
-# Soft amber phosphor, matching the palette s10-term loads into fbterm: dark amber
-# keys with amber labels; a key lights up solid amber while pressed.
-BG, TEXT, DIM, HINT = (5, 2, 0), (244, 178, 64), (128, 88, 26), (156, 108, 36)
-KEY, SPECIAL = (34, 22, 6), (24, 15, 4)                    # letter keys / function keys
-ACCENT, ACTIVE = (244, 178, 64), (92, 62, 16)              # pressed / held modifier fill
+# Colours from the theme, matching the palette s10-term loads into fbterm: filled keys
+# with labels in the text colour; a key lights up in the accent colour while pressed.
+BG, TEXT, DIM, HINT = (rgb(THEME[k]) for k in ("KB_BG", "KB_TEXT", "KB_DIM", "KB_HINT"))
+KEY, SPECIAL = rgb(THEME["KB_KEY"]), rgb(THEME["KB_SPECIAL"])      # letter keys / function keys
+ACCENT, ACTIVE = rgb(THEME["KB_ACCENT"]), rgb(THEME["KB_ACTIVE"])  # pressed / held modifier fill
 PAD = 6
 
 def scan_period():
     try:
-        with open(SCANLINES) as f:
+        with open(SCANLINES) as f:                    # /etc/s10-scanlines overrides the theme
             n = int(f.read())
     except (OSError, ValueError):
-        n = 3
+        n = int(THEME["SCANLINES"])
     return n if n >= 2 else 0
 SCAN = scan_period()
 
@@ -86,11 +114,12 @@ class Keyboard:
     def __init__(self):
         fd = os.open("/dev/fb0", os.O_RDWR)
         self.fb = mmap.mmap(fd, LL * H_SCREEN, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
-        # sizes in multiples of 25, so a font pixel is a whole number of screen pixels
-        self.font = ImageFont.truetype(FONT, 75)
-        self.small = ImageFont.truetype(FONT, 50)
-        self.tiny = ImageFont.truetype(FONT, 50)
-        self.big = ImageFont.truetype(FONT, 100)
+        # label sizes from the theme (amber: multiples of 25, whole screen pixels per font pixel)
+        size, small, tiny, big = (int(x) for x in THEME["KB_SIZES"].split())
+        self.font = ImageFont.truetype(FONT, size)
+        self.small = ImageFont.truetype(FONT, small)
+        self.tiny = ImageFont.truetype(FONT, tiny)
+        self.big = ImageFont.truetype(FONT, big)
         self.screen = np.ndarray((H_SCREEN, W), dtype="<u2", buffer=self.fb)   # fb as pixels
         self.layer, self.mods = "abc", set()
         self.pressed = None                      # action of the key under the finger
@@ -258,8 +287,8 @@ class Keyboard:
         buzz()
 
 def crisp(d):
-    """Draw text without smoothing: hard pixel edges, like the terminal."""
-    d.fontmode = "1"
+    """Pixel themes draw text without smoothing (hard edges, like the terminal); others smooth."""
+    d.fontmode = "1" if THEME["KB_CRISP"] == "1" else "L"
     return d
 
 

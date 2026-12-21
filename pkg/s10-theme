@@ -1,0 +1,23 @@
+#!/bin/sh
+# Look of the S10 terminal (colours, font, scanlines) for the terminal, home screen, tmux,
+# write app, keyboard and boot splash.
+#   s10-theme            list the themes, the active one marked *
+#   sudo s10-theme NAME  switch (e.g. amber, dusk): restarts the keyboard and the terminal;
+#                        tmux keeps every window, nothing is lost
+dir=/usr/share/s10-terminal/themes
+cur=$(cat /etc/s10-theme 2>/dev/null || echo amber)
+if [ -z "$1" ]; then
+	for t in "$dir"/*; do
+		n=${t##*/}
+		desc=$(sed -n "s/^NAME='\(.*\)'/\1/p" "$t")
+		[ "$n" = "$cur" ] && echo "* $n ($desc)" || echo "  $n ($desc)"
+	done
+	exit 0
+fi
+[ -r "$dir/$1" ] || { echo "no theme '$1'; see: s10-theme"; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "run it with sudo: sudo s10-theme $1"; exit 1; }
+echo "$1" > /etc/s10-theme
+rm -f /var/cache/s10-terminal/splash.rgb565      # boot splash: re-rendered in the new look
+rc-service s10-osk restart >/dev/null 2>&1
+pkill -x fbterm                                  # tty1 starts the terminal again in the new look
+echo "theme: $1"
